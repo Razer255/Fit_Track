@@ -56,7 +56,7 @@ class _TrainerChatScreenState extends State<TrainerChatScreen> {
           role: ChatRole.assistant,
           timestamp: DateTime.now(),
           text:
-              'Hey ${p.name}! I am your FitRing AI Personal Trainer. I track your live Move ring, steps, and our 800+ Gym Exercise library. Ask me for a workout, form cue, or ring-closing plan.',
+              'Hey ${p.name}! I am your .CoreArc AI Personal Trainer. Your daily auto-target is ${p.dailyCalorieGoal} KCAL (${p.goal.label}) — hit 80% (${p.greenThresholdKcal} KCAL) to turn your ring Green. Ask me for meal ideas, workouts, or form cues.',
         ),
       ];
     }
@@ -265,7 +265,7 @@ class _TrainerChatScreenState extends State<TrainerChatScreen> {
                       border: Border.all(color: AppColors.divider),
                     ),
                     child: Text(
-                      'Live Context: ${today.activeCalories}/${profile.dailyCalorieGoal} KCAL · ${today.steps} steps · Goal: ${profile.goal.label}',
+                      'Live Context: ${today.intakeCalories}/${profile.dailyCalorieGoal} KCAL (${(today.progressFor(profile.dailyCalorieGoal) * 100).round()}%) · ${today.steps} steps · ${profile.goal.label}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -352,7 +352,7 @@ class _TrainerChatScreenState extends State<TrainerChatScreen> {
                         child: FilledButton(
                           style: FilledButton.styleFrom(
                             padding: EdgeInsets.zero,
-                            backgroundColor: AppColors.crimson,
+                            backgroundColor: AppColors.green,
                             shape: const CircleBorder(),
                           ),
                           onPressed: _isSending
@@ -360,7 +360,7 @@ class _TrainerChatScreenState extends State<TrainerChatScreen> {
                               : () => _send(_inputController.text),
                           child: const Icon(
                             Icons.arrow_upward_rounded,
-                            color: Colors.white,
+                            color: Colors.black,
                           ),
                         ),
                       ),
@@ -395,14 +395,14 @@ class _ChatBubble extends StatelessWidget {
         ),
         decoration: BoxDecoration(
           color: isUser
-              ? AppColors.crimson.withValues(alpha: 0.2)
+              ? AppColors.green.withValues(alpha: 0.16)
               : message.isError
                   ? const Color(0xFF2B1215)
                   : AppColors.surface,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
             color: isUser
-                ? AppColors.crimson.withValues(alpha: 0.45)
+                ? AppColors.green.withValues(alpha: 0.5)
                 : message.isError
                     ? AppColors.crimson
                     : AppColors.divider,

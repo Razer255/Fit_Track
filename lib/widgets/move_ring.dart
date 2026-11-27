@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
+/// Daily KCAL Ring: stays Crimson Red below 80%, flips to Neon Green at >= 80%.
 class MoveRing extends StatelessWidget {
   const MoveRing({
     super.key,
@@ -11,24 +12,32 @@ class MoveRing extends StatelessWidget {
     this.size = 216,
     this.strokeWidth = 30,
     this.showArrow = true,
-    this.trackColor = AppColors.crimsonTrack,
-    this.activeColor = AppColors.crimson,
+    this.greenThreshold = 0.80,
   });
 
   final double progress;
   final double size;
   final double strokeWidth;
   final bool showArrow;
-  final Color trackColor;
-  final Color activeColor;
+  final double greenThreshold;
 
   @override
   Widget build(BuildContext context) {
+    final isGreen = progress >= greenThreshold;
+    final activeColor = isGreen ? AppColors.green : AppColors.crimson;
+    final glowColor = isGreen ? AppColors.greenGlow : AppColors.crimsonGlow;
+    final trackColor = isGreen ? AppColors.greenTrack : AppColors.crimsonTrack;
+
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 0, end: progress.clamp(0.0, 2.0)),
       duration: const Duration(milliseconds: 850),
       curve: Curves.easeOutCubic,
       builder: (context, animatedProgress, _) {
+        final animGreen = animatedProgress >= greenThreshold;
+        final animActive = animGreen ? AppColors.green : activeColor;
+        final animGlow = animGreen ? AppColors.greenGlow : glowColor;
+        final animTrack = animGreen ? AppColors.greenTrack : trackColor;
+
         return SizedBox(
           width: size,
           height: size,
@@ -37,8 +46,9 @@ class MoveRing extends StatelessWidget {
               progress: animatedProgress,
               strokeWidth: strokeWidth,
               showArrow: showArrow,
-              trackColor: trackColor,
-              activeColor: activeColor,
+              trackColor: animTrack,
+              activeColor: animActive,
+              glowColor: animGlow,
             ),
           ),
         );
@@ -54,6 +64,7 @@ class _MoveRingPainter extends CustomPainter {
     required this.showArrow,
     required this.trackColor,
     required this.activeColor,
+    required this.glowColor,
   });
 
   final double progress;
@@ -61,6 +72,7 @@ class _MoveRingPainter extends CustomPainter {
   final bool showArrow;
   final Color trackColor;
   final Color activeColor;
+  final Color glowColor;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -95,7 +107,7 @@ class _MoveRingPainter extends CustomPainter {
         ..shader = SweepGradient(
           startAngle: startAngle,
           endAngle: startAngle + 2 * math.pi,
-          colors: [activeColor, AppColors.crimsonGlow, activeColor],
+          colors: [activeColor, glowColor, activeColor],
           transform: const GradientRotation(-math.pi / 2),
         ).createShader(rect)
         ..style = PaintingStyle.stroke
@@ -104,7 +116,6 @@ class _MoveRingPainter extends CustomPainter {
 
       canvas.drawArc(rect, startAngle, sweepAngle, false, activePaint);
     } else if (showArrow) {
-      // Draw subtle rounded cap at 12 o'clock even at 0% so arrow sits cleanly.
       final capCenter = Offset(center.dx, center.dy - radius);
       final capPaint = Paint()
         ..color = activeColor.withValues(alpha: 0.9)
@@ -112,7 +123,6 @@ class _MoveRingPainter extends CustomPainter {
       canvas.drawCircle(capCenter, strokeWidth / 2, capPaint);
     }
 
-    // Secondary lap when exceeding 100% of Move goal.
     if (progress > 1.0) {
       final extraFraction = (progress - 1.0).clamp(0.0, 1.0);
       final extraSweep = 2 * math.pi * extraFraction;
@@ -126,7 +136,7 @@ class _MoveRingPainter extends CustomPainter {
       canvas.drawArc(rect, startAngle, extraSweep, false, shadowPaint);
 
       final extraPaint = Paint()
-        ..color = AppColors.crimsonGlow
+        ..color = glowColor
         ..style = PaintingStyle.stroke
         ..strokeWidth = strokeWidth
         ..strokeCap = StrokeCap.round;
@@ -168,6 +178,7 @@ class _MoveRingPainter extends CustomPainter {
     return oldDelegate.progress != progress ||
         oldDelegate.strokeWidth != strokeWidth ||
         oldDelegate.showArrow != showArrow ||
-        oldDelegate.activeColor != activeColor;
+        oldDelegate.activeColor != activeColor ||
+        oldDelegate.trackColor != trackColor;
   }
 }

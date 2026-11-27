@@ -50,7 +50,7 @@ class WeeklyRingStrip extends StatelessWidget {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: isSelected
-                        ? AppColors.textPrimary
+                        ? AppColors.green
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(10),
                   ),
@@ -58,7 +58,7 @@ class WeeklyRingStrip extends StatelessWidget {
                     _dayLetters[index],
                     style: TextStyle(
                       fontSize: 11,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w800,
                       color: isSelected
                           ? Colors.black
                           : isFuture

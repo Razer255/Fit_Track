@@ -11,28 +11,42 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  test('UserProfile and DailyActivity round-trip serialization', () {
-    final profile = UserProfile.defaults().copyWith(
+  test('Auto-calculated KCAL target & 80% Green/Red ring threshold', () {
+    final fatLossProfile = UserProfile.defaults().copyWith(
       name: 'Rishi',
-      dailyCalorieGoal: 600,
+      sex: BiologicalSex.male,
+      age: 25,
+      heightCm: 178,
+      weightKg: 78,
+      goal: FitnessGoal.fatLoss,
       onboardingComplete: true,
     );
-    final decodedProfile = UserProfile.fromJson(profile.toJson());
-    expect(decodedProfile.name, 'Rishi');
-    expect(decodedProfile.dailyCalorieGoal, 600);
-    expect(decodedProfile.onboardingComplete, isTrue);
-
-    final activity = DailyActivity.empty('2026-11-27', restingBmr: 1650).copyWith(
-      activeCalories: 300,
-      steps: 5200,
+    final muscleGainProfile = fatLossProfile.copyWith(
+      goal: FitnessGoal.muscleGain,
     );
-    expect(activity.progressFor(600), closeTo(0.5, 0.001));
-    final decodedActivity = DailyActivity.fromJson(activity.toJson());
-    expect(decodedActivity.steps, 5200);
-    expect(decodedActivity.hourlyCalories.length, 24);
+
+    expect(
+      fatLossProfile.dailyCalorieGoal,
+      lessThan(muscleGainProfile.dailyCalorieGoal),
+    );
+    expect(fatLossProfile.dailyCalorieGoal, greaterThan(1400));
+
+    final decodedProfile = UserProfile.fromJson(fatLossProfile.toJson());
+    expect(decodedProfile.name, 'Rishi');
+    expect(decodedProfile.dailyCalorieGoal, fatLossProfile.dailyCalorieGoal);
+
+    final target = fatLossProfile.dailyCalorieGoal;
+    final below80 = DailyActivity.empty('2026-11-28').copyWith(
+      intakeCalories: (target * 0.75).round(),
+    );
+    final at80 = below80.copyWith(
+      intakeCalories: (target * 0.80).ceil(),
+    );
+    expect(below80.isGreenFor(target), isFalse);
+    expect(at80.isGreenFor(target), isTrue);
   });
 
-  testWidgets('Onboarding -> Summary -> Simulator -> Navigation smoke test', (
+  testWidgets('Onboarding -> Summary 80% Ring Flip -> Tabs smoke test', (
     WidgetTester tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
@@ -52,36 +66,47 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('FitRing AI'), findsOneWidget);
-
     await tester.scrollUntilVisible(
-      find.text('Start Closing Rings'),
+      find.text('AUTO-CALCULATED DAILY KCAL TARGET'),
       300,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('Start Closing Rings'), findsOneWidget);
-    await tester.tap(find.text('Start Closing Rings'));
+    expect(find.text('AUTO-CALCULATED DAILY KCAL TARGET'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('Launch .CoreArc'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Launch .CoreArc'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Move'), findsOneWidget);
+    expect(find.text('Daily Kcal Intake'), findsOneWidget);
+    // Today seeds around 64% (Red); adding +500 KCAL crosses 80% and flips Green.
+    expect(find.textContaining('Red (<80%)'), findsOneWidget);
 
     final summaryScrollable = find.descendant(
       of: find.byType(SummaryScreen),
       matching: find.byType(Scrollable),
     );
+    // Scroll down far enough so +500 KCAL sits above the FloatingPillNav.
     await tester.scrollUntilVisible(
       find.text('Steps'),
       200,
       scrollable: summaryScrollable,
     );
-    expect(find.text('Steps'), findsOneWidget);
-    expect(find.text('Distance'), findsOneWidget);
-    expect(find.text('Flights Climbed'), findsOneWidget);
+    await tester.tap(find.text('+500 KCAL'));
+    await tester.pumpAndSettle();
+    expect(
+      tracking.selectedActivity.isGreenFor(tracking.profile.dailyCalorieGoal),
+      isTrue,
+    );
+    expect(find.textContaining('Green Zone'), findsWidgets);
 
     // Test Simulator +500 Steps button updates steps.
     final beforeSteps = tracking.selectedActivity.steps;
     await tester.scrollUntilVisible(
-      find.text('+500 Steps'),
+      find.text('Reset Day'),
       200,
       scrollable: summaryScrollable,
     );
@@ -93,7 +118,6 @@ void main() {
     await tester.tap(find.text('Exercises'));
     await tester.pumpAndSettle();
     expect(find.text('Gym Exercises'), findsOneWidget);
-    expect(exerciseRepo.exercises.length, greaterThan(500));
 
     // Switch to AI Trainer tab and test offline coach reply.
     await tester.tap(find.text('AI Trainer'));

@@ -78,6 +78,36 @@ class ActivityTrackingService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Logs daily calorie intake (positive KCAL) to the selected day's ring
+  /// and hourly intake chart. Ring turns Green once intake >= 80% of target.
+  Future<void> logCalorieIntake(int kcal) async {
+    if (kcal <= 0) return;
+    final key = DailyActivity.formatDateKey(_selectedDate);
+    final current = activityForDate(_selectedDate);
+    final hour = DateTime.now().hour.clamp(0, 23);
+
+    final nextHourlyIntake = List<double>.from(current.hourlyIntakeCalories);
+    nextHourlyIntake[hour] = nextHourlyIntake[hour] + kcal;
+
+    _activityMap[key] = current.copyWith(
+      intakeCalories: current.intakeCalories + kcal,
+      hourlyIntakeCalories: nextHourlyIntake,
+    );
+    await _storage.saveActivityMap(_activityMap);
+    notifyListeners();
+  }
+
+  Future<void> resetIntakeForSelectedDay() async {
+    final key = DailyActivity.formatDateKey(_selectedDate);
+    final current = activityForDate(_selectedDate);
+    _activityMap[key] = current.copyWith(
+      intakeCalories: 0,
+      hourlyIntakeCalories: List<double>.filled(24, 0),
+    );
+    await _storage.saveActivityMap(_activityMap);
+    notifyListeners();
+  }
+
   Future<void> startLiveSensors() async {
     if (_profile.simulatorMode) {
       _sensorStatusMessage = 'Simulator mode active';
@@ -148,8 +178,8 @@ class ActivityTrackingService extends ChangeNotifier {
     }
   }
 
-  /// Simulator action: adds realistic movement to the currently selected date
-  /// (defaults to today) and populates the current hour bar.
+  /// Simulator action: adds realistic movement (steps/flights/active burn)
+  /// to the currently selected date.
   Future<void> addSimulatedActivity({
     required int stepsToAdd,
     int flightsToAdd = 0,
@@ -239,7 +269,11 @@ class ActivityTrackingService extends ChangeNotifier {
     final mondayOffset = now.weekday - DateTime.monday;
     final monday = now.subtract(Duration(days: mondayOffset));
 
-    final sampleRatios = <double>[0.92, 1.08, 0.74, 1.15, 0.62, 0.85, 0.56];
+    // Mix of >=80% (Green) and <80% (Red) days; today starts at 64% (Red)
+    // so tapping +400 KCAL Meal immediately flips the ring Green at >=80%.
+    final intakeRatios = <double>[0.90, 0.86, 0.68, 0.95, 0.82, 0.64, 0.88];
+    final moveRatios = <double>[0.88, 1.04, 0.72, 1.12, 0.65, 0.80, 0.56];
+
     for (var i = 0; i < 7; i++) {
       final day = monday.add(Duration(days: i));
       if (day.isAfter(now)) continue;
@@ -247,35 +281,47 @@ class ActivityTrackingService extends ChangeNotifier {
       if (overwriteTodayOnlyIfEmpty && _activityMap.containsKey(key)) continue;
 
       final isToday = key == DailyActivity.formatDateKey(now);
-      final ratio = isToday ? 0.56 : sampleRatios[i % sampleRatios.length];
-      final activeKcal = (_profile.dailyCalorieGoal * ratio).round();
+      final intakeRatio = isToday ? 0.64 : intakeRatios[i % intakeRatios.length];
+      final intakeKcal = ((_profile.dailyCalorieGoal * intakeRatio) / 10).round() * 10;
+
+      final activeKcal = (420 * moveRatios[i % moveRatios.length]).round();
       final steps = (activeKcal / _profile.kcalPerStep).round();
       final distKm = (steps * _profile.strideLengthMeters) / 1000.0;
       final flights = isToday ? 4 : (4 + i * 2);
       final activeMins = math.max(12, (activeKcal / 6.5).round());
 
-      final hourly = List<double>.filled(24, 0);
+      final hourlyBurn = List<double>.filled(24, 0);
+      final hourlyIntake = List<double>.filled(24, 0);
+      final mealHours = isToday ? [8, 13, 17] : [8, 13, 17, 20];
+      final mealWeights = isToday ? [0.30, 0.42, 0.28] : [0.24, 0.34, 0.14, 0.28];
+      for (var m = 0; m < mealHours.length; m++) {
+        hourlyIntake[mealHours[m]] = (intakeKcal * mealWeights[m]).roundToDouble();
+      }
+
       final activeHours = isToday
           ? [7, 8, 9, 12, 13, 17, 18]
           : [7, 8, 12, 13, 17, 18, 19, 20];
-      final weights = [0.08, 0.14, 0.10, 0.16, 0.12, 0.22, 0.18, 0.10];
+      final burnWeights = [0.08, 0.14, 0.10, 0.16, 0.12, 0.22, 0.18, 0.10];
       for (var h = 0; h < activeHours.length; h++) {
         final hr = activeHours[h];
         if (isToday && hr > DateTime.now().hour && DateTime.now().hour >= 8) {
           continue;
         }
-        hourly[hr] = (activeKcal * weights[h % weights.length]).roundToDouble();
+        hourlyBurn[hr] =
+            (activeKcal * burnWeights[h % burnWeights.length]).roundToDouble();
       }
 
       _activityMap[key] = DailyActivity(
         dateKey: key,
+        intakeCalories: intakeKcal,
         activeCalories: activeKcal,
         totalCalories: _profile.estimatedBmrKcal + activeKcal,
         steps: steps,
         distanceKm: distKm,
         flightsClimbed: flights,
         activeMinutes: activeMins,
-        hourlyCalories: hourly,
+        hourlyCalories: hourlyBurn,
+        hourlyIntakeCalories: hourlyIntake,
       );
     }
     _storage.saveActivityMap(_activityMap);

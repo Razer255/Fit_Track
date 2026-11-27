@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/user_profile.dart';
 import '../services/activity_tracking_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/core_arc_logo.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({
@@ -20,12 +21,11 @@ class OnboardingScreen extends StatefulWidget {
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
   late final TextEditingController _nameController;
+  late BiologicalSex _sex;
   late int _age;
   late double _heightCm;
   late double _weightKg;
   late FitnessGoal _goal;
-  late int _calorieGoal;
-  late int _stepGoal;
   late TrainerTone _tone;
   bool _saving = false;
 
@@ -36,12 +36,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     _nameController = TextEditingController(
       text: p.name == 'Athlete' ? '' : p.name,
     );
+    _sex = p.sex;
     _age = p.age;
     _heightCm = p.heightCm;
     _weightKg = p.weightKg;
     _goal = p.goal;
-    _calorieGoal = p.dailyCalorieGoal;
-    _stepGoal = p.dailyStepGoal;
     _tone = p.trainerTone;
   }
 
@@ -51,24 +50,33 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     super.dispose();
   }
 
-  Future<void> _finish() async {
-    if (_saving) return;
-    setState(() => _saving = true);
+  UserProfile get _previewProfile {
     final name = _nameController.text.trim().isEmpty
         ? 'Athlete'
         : _nameController.text.trim();
-    final updated = widget.trackingService.profile.copyWith(
+    final stepGoal = switch (_goal) {
+      FitnessGoal.fatLoss => 10000,
+      FitnessGoal.endurance => 11000,
+      FitnessGoal.muscleGain => 8000,
+      FitnessGoal.generalHealth => 8500,
+    };
+    return widget.trackingService.profile.copyWith(
       name: name,
+      sex: _sex,
       age: _age,
       heightCm: _heightCm,
       weightKg: _weightKg,
       goal: _goal,
-      dailyCalorieGoal: _calorieGoal,
-      dailyStepGoal: _stepGoal,
+      dailyStepGoal: stepGoal,
       trainerTone: _tone,
       onboardingComplete: true,
     );
-    await widget.trackingService.updateProfile(updated);
+  }
+
+  Future<void> _finish() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    await widget.trackingService.updateProfile(_previewProfile);
     if (mounted) {
       widget.onComplete();
     }
@@ -76,6 +84,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final preview = _previewProfile;
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
@@ -89,7 +99,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   height: 38,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    border: Border.all(color: AppColors.crimson, width: 5),
+                    border: Border.all(color: AppColors.green, width: 5),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -97,16 +107,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      CoreArcLogo(fontSize: 26),
+                      SizedBox(height: 3),
                       Text(
-                        'FitRing AI',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      Text(
-                        'Personalize your Move ring & AI coach',
+                        'Personalize your profile & auto KCAL ring',
                         style: TextStyle(
                           fontSize: 13,
                           color: AppColors.textSecondary,
@@ -117,9 +121,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 28),
+            const SizedBox(height: 24),
             const Text(
-              'What should your coach call you?',
+              'Your Name',
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
@@ -135,9 +139,66 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 hintText: 'Your first name (e.g., Alex)',
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
+            const _SectionLabel(title: 'Biological Sex (for BMR calculation)'),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: BiologicalSex.values.map((s) {
+                final selected = s == _sex;
+                return ChoiceChip(
+                  label: Text(s.label),
+                  selected: selected,
+                  onSelected: (_) => setState(() => _sex = s),
+                  backgroundColor: AppColors.surface,
+                  selectedColor: AppColors.green.withValues(alpha: 0.2),
+                  side: BorderSide(
+                    color: selected ? AppColors.green : AppColors.divider,
+                  ),
+                  labelStyle: TextStyle(
+                    color: selected
+                        ? AppColors.textPrimary
+                        : AppColors.textSecondary,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 20),
+            _SliderTile(
+              title: 'Age',
+              valueLabel: '$_age yrs',
+              value: _age.toDouble(),
+              min: 14,
+              max: 80,
+              divisions: 66,
+              accent: Colors.white,
+              onChanged: (v) => setState(() => _age = v.round()),
+            ),
+            _SliderTile(
+              title: 'Height',
+              valueLabel: '${_heightCm.round()} cm',
+              value: _heightCm,
+              min: 130,
+              max: 220,
+              divisions: 90,
+              accent: Colors.white,
+              onChanged: (v) => setState(() => _heightCm = v.roundToDouble()),
+            ),
+            _SliderTile(
+              title: 'Weight',
+              valueLabel: '${_weightKg.round()} kg',
+              value: _weightKg,
+              min: 40,
+              max: 160,
+              divisions: 120,
+              accent: Colors.white,
+              onChanged: (v) => setState(() => _weightKg = v.roundToDouble()),
+            ),
+            const SizedBox(height: 14),
             _SectionLabel(
-              title: 'Primary Goal',
+              title: 'Goal Type',
               trailing: _goal.label,
             ),
             const SizedBox(height: 10),
@@ -151,69 +212,76 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   selected: selected,
                   onSelected: (_) => setState(() => _goal = goal),
                   backgroundColor: AppColors.surface,
-                  selectedColor: AppColors.crimson.withValues(alpha: 0.22),
+                  selectedColor: AppColors.green.withValues(alpha: 0.22),
                   side: BorderSide(
-                    color: selected ? AppColors.crimson : AppColors.divider,
+                    color: selected ? AppColors.green : AppColors.divider,
                   ),
                   labelStyle: TextStyle(
-                    color: selected ? AppColors.textPrimary : AppColors.textSecondary,
+                    color: selected
+                        ? AppColors.textPrimary
+                        : AppColors.textSecondary,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                   ),
                 );
               }).toList(),
             ),
-            const SizedBox(height: 24),
-            _SliderTile(
-              title: 'Age',
-              valueLabel: '$_age yrs',
-              value: _age.toDouble(),
-              min: 14,
-              max: 80,
-              divisions: 66,
-              onChanged: (v) => setState(() => _age = v.round()),
+            const SizedBox(height: 18),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: AppColors.green.withValues(alpha: 0.5)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'AUTO-CALCULATED DAILY KCAL TARGET',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.8,
+                      color: AppColors.green,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text(
+                        '${preview.dailyCalorieGoal}',
+                        style: const TextStyle(
+                          fontSize: 32,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                          letterSpacing: -0.6,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      const Text(
+                        'KCAL / day',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.green,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '${_goal.subtitle} · Ring turns Green at 80% (${preview.greenThresholdKcal} KCAL)',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
             ),
-            _SliderTile(
-              title: 'Height',
-              valueLabel: '${_heightCm.round()} cm',
-              value: _heightCm,
-              min: 130,
-              max: 220,
-              divisions: 90,
-              onChanged: (v) => setState(() => _heightCm = v.roundToDouble()),
-            ),
-            _SliderTile(
-              title: 'Weight',
-              valueLabel: '${_weightKg.round()} kg',
-              value: _weightKg,
-              min: 40,
-              max: 160,
-              divisions: 120,
-              onChanged: (v) => setState(() => _weightKg = v.roundToDouble()),
-            ),
-            const SizedBox(height: 12),
-            _SliderTile(
-              title: 'Daily Move Ring Goal',
-              valueLabel: '$_calorieGoal KCAL',
-              value: _calorieGoal.toDouble(),
-              min: 120,
-              max: 1200,
-              divisions: 54,
-              accent: AppColors.crimson,
-              onChanged: (v) =>
-                  setState(() => _calorieGoal = ((v / 20).round() * 20)),
-            ),
-            _SliderTile(
-              title: 'Daily Step Target',
-              valueLabel: '$_stepGoal steps',
-              value: _stepGoal.toDouble(),
-              min: 3000,
-              max: 20000,
-              divisions: 34,
-              accent: AppColors.lime,
-              onChanged: (v) =>
-                  setState(() => _stepGoal = ((v / 500).round() * 500)),
-            ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
             const _SectionLabel(title: 'AI Trainer Tone'),
             const SizedBox(height: 8),
             ...TrainerTone.values.map((tone) {
@@ -229,7 +297,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       color: AppColors.surface,
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: selected ? AppColors.lime : AppColors.divider,
+                        color: selected ? AppColors.green : AppColors.divider,
                       ),
                     ),
                     child: Row(
@@ -238,7 +306,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           selected
                               ? Icons.check_circle_rounded
                               : Icons.circle_outlined,
-                          color: selected ? AppColors.lime : AppColors.textMuted,
+                          color: selected ? AppColors.green : AppColors.textMuted,
                           size: 20,
                         ),
                         const SizedBox(width: 12),
@@ -269,13 +337,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ),
               );
             }),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
             SizedBox(
               height: 54,
               child: FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.crimson,
-                  foregroundColor: Colors.white,
+                  backgroundColor: AppColors.green,
+                  foregroundColor: Colors.black,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
@@ -287,14 +355,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         height: 20,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: Colors.black,
                         ),
                       )
                     : const Text(
-                        'Start Closing Rings',
+                        'Launch .CoreArc',
                         style: TextStyle(
                           fontSize: 16,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
               ),
@@ -317,12 +385,14 @@ class _SectionLabel extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textSecondary,
+        Expanded(
+          child: Text(
+            title,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSecondary,
+            ),
           ),
         ),
         if (trailing != null)
@@ -330,8 +400,8 @@ class _SectionLabel extends StatelessWidget {
             trailing!,
             style: const TextStyle(
               fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: AppColors.crimson,
+              fontWeight: FontWeight.w700,
+              color: AppColors.green,
             ),
           ),
       ],
@@ -348,7 +418,7 @@ class _SliderTile extends StatelessWidget {
     required this.max,
     required this.divisions,
     required this.onChanged,
-    this.accent = AppColors.textPrimary,
+    this.accent = AppColors.green,
   });
 
   final String title;
@@ -363,7 +433,7 @@ class _SliderTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: 6),
       child: Column(
         children: [
           Row(
@@ -391,10 +461,10 @@ class _SliderTile extends StatelessWidget {
           ),
           SliderTheme(
             data: SliderTheme.of(context).copyWith(
-              activeTrackColor: accent,
+              activeTrackColor: AppColors.green,
               inactiveTrackColor: AppColors.surfaceElevated,
-              thumbColor: accent,
-              overlayColor: accent.withValues(alpha: 0.15),
+              thumbColor: Colors.white,
+              overlayColor: AppColors.green.withValues(alpha: 0.18),
             ),
             child: Slider(
               value: value.clamp(min, max),

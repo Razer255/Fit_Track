@@ -1,27 +1,33 @@
 import 'package:flutter/material.dart';
 
-/// Pure OLED dark palette inspired by the Apple Fitness Move Ring aesthetic.
+/// Pure OLED dark palette with Green & White brand identity for .CoreArc.
+/// Ring threshold uses Crimson Red below 80% and Neon Green at >= 80%.
 class AppColors {
   AppColors._();
 
   static const Color background = Color(0xFF000000);
-  static const Color surface = Color(0xFF141416);
-  static const Color surfaceElevated = Color(0xFF1C1C1F);
-  static const Color navPill = Color(0xFF18181A);
-  static const Color navBorder = Color(0xFF28282C);
+  static const Color surface = Color(0xFF111312);
+  static const Color surfaceElevated = Color(0xFF1A1E1B);
+  static const Color navPill = Color(0xFF141715);
+  static const Color navBorder = Color(0xFF262D28);
 
+  // Brand Green & White
+  static const Color green = Color(0xFF00E626);
+  static const Color greenGlow = Color(0xFF39FF5A);
+  static const Color greenTrack = Color(0xFF0A3312);
+  static const Color lime = Color(0xFF00E626);
+
+  // Ring < 80% Crimson Red
   static const Color crimson = Color(0xFFFA114F);
   static const Color crimsonTrack = Color(0xFF3A0715);
   static const Color crimsonGlow = Color(0xFFFF2E63);
 
-  static const Color lime = Color(0xFF92E82A);
-  static const Color cyan = Color(0xFF00E5FF);
   static const Color amber = Color(0xFFFFB300);
 
   static const Color textPrimary = Color(0xFFFFFFFF);
-  static const Color textSecondary = Color(0xFF9E9EA6);
-  static const Color textMuted = Color(0xFF63636A);
-  static const Color divider = Color(0xFF232327);
+  static const Color textSecondary = Color(0xFFA0A8A2);
+  static const Color textMuted = Color(0xFF626A64);
+  static const Color divider = Color(0xFF222823);
 }
 
 class AppTheme {
@@ -30,13 +36,13 @@ class AppTheme {
   static ThemeData get oledDark {
     const colorScheme = ColorScheme.dark(
       brightness: Brightness.dark,
-      primary: AppColors.crimson,
-      onPrimary: Colors.white,
-      secondary: AppColors.lime,
+      primary: AppColors.green,
+      onPrimary: Colors.black,
+      secondary: Colors.white,
       onSecondary: Colors.black,
       surface: AppColors.surface,
       onSurface: AppColors.textPrimary,
-      error: Color(0xFFFF453A),
+      error: AppColors.crimson,
     );
 
     return ThemeData(
@@ -107,7 +113,7 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.crimson, width: 1.5),
+          borderSide: const BorderSide(color: AppColors.green, width: 1.5),
         ),
       ),
     );

@@ -45,7 +45,7 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
                       widget.repository.loadError!,
                       style: const TextStyle(color: AppColors.crimson),
                     )
-                  : const CircularProgressIndicator(color: AppColors.crimson),
+                  : const CircularProgressIndicator(color: AppColors.green),
             ),
           );
         }
@@ -164,10 +164,10 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
                         onSelected: (_) =>
                             setState(() => _selectedMuscle = muscle),
                         backgroundColor: AppColors.surface,
-                        selectedColor: AppColors.crimson.withValues(alpha: 0.24),
+                        selectedColor: AppColors.green.withValues(alpha: 0.22),
                         side: BorderSide(
                           color:
-                              selected ? AppColors.crimson : AppColors.divider,
+                              selected ? AppColors.green : AppColors.divider,
                         ),
                         labelStyle: TextStyle(
                           fontSize: 12,
@@ -257,11 +257,11 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
                   children: [
                     _TagChip(
                       label: _titleCase(exercise.primaryMuscleLabel),
-                      color: AppColors.crimson,
+                      color: AppColors.green,
                     ),
                     _TagChip(
                       label: _titleCase(exercise.equipment),
-                      color: AppColors.lime,
+                      color: Colors.white,
                     ),
                     _TagChip(
                       label: _titleCase(exercise.level),
@@ -346,7 +346,7 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
                           height: 22,
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            color: AppColors.crimson.withValues(alpha: 0.2),
+                            color: AppColors.green.withValues(alpha: 0.18),
                             shape: BoxShape.circle,
                           ),
                           child: Text(
@@ -354,7 +354,7 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
                             style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.crimson,
+                              color: AppColors.green,
                             ),
                           ),
                         ),
@@ -549,12 +549,12 @@ class _ExerciseCard extends StatelessWidget {
               width: 46,
               height: 46,
               decoration: BoxDecoration(
-                color: AppColors.crimson.withValues(alpha: 0.14),
+                color: AppColors.green.withValues(alpha: 0.14),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: const Icon(
                 Icons.fitness_center_rounded,
-                color: AppColors.crimson,
+                color: AppColors.green,
                 size: 22,
               ),
             ),

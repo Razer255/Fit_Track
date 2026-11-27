@@ -155,13 +155,17 @@ class GeminiTrainerService implements TrainerLlmService {
     required List<DailyActivity> weekHistory,
     required List<Exercise> matchedExercises,
   }) {
+    final pct = (today.progressFor(profile.dailyCalorieGoal) * 100).round();
     final remainingKcal =
-        (profile.dailyCalorieGoal - today.activeCalories).clamp(0, 9999);
-    final remainingSteps =
-        (profile.dailyStepGoal - today.steps).clamp(0, 99999);
-    final avgWeekKcal = weekHistory.isEmpty
-        ? today.activeCalories
-        : (weekHistory.map((d) => d.activeCalories).reduce((a, b) => a + b) /
+        (profile.dailyCalorieGoal - today.intakeCalories).clamp(0, 9999);
+    final toGreenKcal =
+        (profile.greenThresholdKcal - today.intakeCalories).clamp(0, 9999);
+    final ringStatus = today.isGreenFor(profile.dailyCalorieGoal)
+        ? 'GREEN (>=80% target reached)'
+        : 'RED (<80% — needs $toGreenKcal KCAL to hit 80% Green Zone)';
+    final avgWeekIntake = weekHistory.isEmpty
+        ? today.intakeCalories
+        : (weekHistory.map((d) => d.intakeCalories).reduce((a, b) => a + b) /
                 weekHistory.length)
             .round();
 
@@ -173,30 +177,31 @@ class GeminiTrainerService implements TrainerLlmService {
         .join('\n');
 
     return '''
-You are FitRing AI, an NSCA/ACSM-informed personal trainer and movement coach inside a minimalist fitness app.
+You are .CoreArc AI, an NSCA/ACSM-informed personal trainer, nutrition target coach, and movement specialist.
 
 COACHING TONE: ${profile.trainerTone.label} — ${profile.trainerTone.description}.
 
-USER PROFILE:
+USER PROFILE & AUTO-CALCULATED TARGET:
 - Name: ${profile.name}
-- Age: ${profile.age}, Height: ${profile.heightCm.round()} cm, Weight: ${profile.weightKg.toStringAsFixed(1)} kg
-- Primary Goal: ${profile.goal.label} (${profile.goal.subtitle})
-- Daily Move Target: ${profile.dailyCalorieGoal} KCAL | Step Target: ${profile.dailyStepGoal} steps
+- Sex: ${profile.sex.label}, Age: ${profile.age}, Height: ${profile.heightCm.round()} cm, Weight: ${profile.weightKg.toStringAsFixed(1)} kg
+- Goal Type: ${profile.goal.label} (${profile.goal.subtitle})
+- Auto-Calculated Daily KCAL Intake Target: ${profile.dailyCalorieGoal} KCAL (BMR ${profile.estimatedBmrKcal} / TDEE ${profile.maintenanceTdeeKcal})
+- Green Zone Threshold (80%): ${profile.greenThresholdKcal} KCAL
+- Daily Step Target: ${profile.dailyStepGoal} steps
 
 LIVE DAILY STATS (Today ${today.dateKey}):
-- Move Ring: ${today.activeCalories}/${profile.dailyCalorieGoal} KCAL ($remainingKcal KCAL left to close ring)
-- Total Burn: ${today.totalCalories} KCAL
-- Steps: ${today.steps} ($remainingSteps steps left)
-- Distance: ${today.distanceKm.toStringAsFixed(2)} km
+- Intake Ring: ${today.intakeCalories}/${profile.dailyCalorieGoal} KCAL ($pct% · $ringStatus · $remainingKcal KCAL remaining to 100%)
+- Active Burn: ${today.activeCalories} KCAL | Total Burn: ${today.totalCalories} KCAL
+- Steps: ${today.steps} | Distance: ${today.distanceKm.toStringAsFixed(2)} km
 - Active Minutes: ${today.activeMinutes} min | Flights Climbed: ${today.flightsClimbed}
-- 7-Day Average Move: $avgWeekKcal KCAL/day
+- 7-Day Average Intake: $avgWeekIntake KCAL/day
 
 VERIFIED EXERCISES FROM IN-APP LIBRARY (prefer recommending exact names from this list when giving workouts):
 $exerciseCatalogSnippet
 
 GUIDELINES:
-1. Reference the user's real numbers briefly when relevant (never invent stats).
-2. Keep replies punchy, scannable, and mobile-friendly (bullet points, clear sets x reps, RPE/rest).
+1. Reference the user's real intake, auto-calculated KCAL target, 80% ring state, and step stats briefly when relevant.
+2. Keep replies punchy, scannable, and mobile-friendly (bullet points, clear sets x reps, protein/calorie guidance).
 3. Include safety reminders if the user mentions sharp pain, dizziness, or injury.
 ''';
   }
@@ -207,31 +212,29 @@ GUIDELINES:
     required DailyActivity todayActivity,
     required List<Exercise> matchedExercises,
   }) {
-    final remainingKcal =
-        (profile.dailyCalorieGoal - todayActivity.activeCalories).clamp(0, 9999);
-    final remainingSteps =
-        (profile.dailyStepGoal - todayActivity.steps).clamp(0, 99999);
-    final walkMinutesNeeded = (remainingKcal / 4.5).ceil().clamp(5, 90);
+    final pct = (todayActivity.progressFor(profile.dailyCalorieGoal) * 100).round();
+    final isGreen = todayActivity.isGreenFor(profile.dailyCalorieGoal);
+    final toGreen =
+        (profile.greenThresholdKcal - todayActivity.intakeCalories).clamp(0, 9999);
+    final toFull =
+        (profile.dailyCalorieGoal - todayActivity.intakeCalories).clamp(0, 9999);
 
     final buffer = StringBuffer();
     buffer.writeln(
-      'Hey ${profile.name} — here is your live coaching snapshot (Offline Mode):',
+      'Hey ${profile.name} — here is your **.CoreArc** live snapshot (Offline Mode):',
     );
     buffer.writeln();
     buffer.writeln(
-      '• **Move Ring:** ${todayActivity.activeCalories}/${profile.dailyCalorieGoal} KCAL '
-      '(${remainingKcal == 0 ? 'Ring closed!' : '$remainingKcal KCAL to go — about a $walkMinutesNeeded-min brisk walk or quick circuit'})',
+      '• **Daily KCAL Ring:** ${todayActivity.intakeCalories}/${profile.dailyCalorieGoal} KCAL ($pct%) — '
+      '${isGreen ? 'GREEN ZONE (>=80% reached! $toFull KCAL left to 100%)' : 'RED (<80% — add ~$toGreen KCAL of balanced protein/whole foods to turn the ring Green)'}',
     );
     buffer.writeln(
-      '• **Steps:** ${todayActivity.steps}/${profile.dailyStepGoal} '
-      '(${remainingSteps == 0 ? 'Step goal hit!' : '$remainingSteps steps left'})',
+      '• **Goal (${profile.goal.label}):** Auto-target **${profile.dailyCalorieGoal} KCAL/day** · ${todayActivity.steps}/${profile.dailyStepGoal} steps',
     );
 
     if (matchedExercises.isNotEmpty) {
       buffer.writeln();
-      buffer.writeln(
-        '**Recommended Session for ${profile.goal.label}:**',
-      );
+      buffer.writeln('**Recommended Gym Session:**');
       for (final ex in matchedExercises.take(4)) {
         buffer.writeln(
           '• **${ex.name}** (${ex.equipment}) — 3 sets × 10–12 reps · 60s rest',
@@ -241,7 +244,7 @@ GUIDELINES:
 
     buffer.writeln();
     buffer.write(
-      'Tip: Add your **Gemini API key** in **Profile → AI Trainer** for full conversational Gemini coaching.',
+      'Tip: Add your **Gemini API key** in **Profile → AI Personal Trainer** for full conversational Gemini coaching.',
     );
 
     return TrainerReply(

@@ -78,35 +78,143 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Local-first profile · BMR ~${p.estimatedBmrKcal} KCAL/day',
+                  'BMR ${p.estimatedBmrKcal} KCAL · TDEE ${p.maintenanceTdeeKcal} KCAL',
                   style: const TextStyle(
                     fontSize: 13,
                     color: AppColors.textSecondary,
                   ),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: AppColors.green.withValues(alpha: 0.45),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'AUTO-CALCULATED DAILY KCAL TARGET',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.8,
+                          color: AppColors.green,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${p.dailyCalorieGoal} KCAL / day',
+                        style: const TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${p.goal.label} (${p.goal.subtitle}) · Turns Green at 80% (${p.greenThresholdKcal} KCAL)',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
                 _SectionCard(
-                  title: 'Personal Targets',
+                  title: 'Body Metrics & Goal (Auto-updates KCAL)',
                   children: [
                     TextField(
                       controller: _nameController,
                       style: const TextStyle(color: AppColors.textPrimary),
                       decoration: const InputDecoration(labelText: 'Name'),
                     ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<BiologicalSex>(
+                      initialValue: p.sex,
+                      dropdownColor: AppColors.surfaceElevated,
+                      decoration: const InputDecoration(labelText: 'Sex'),
+                      items: BiologicalSex.values
+                          .map(
+                            (s) => DropdownMenuItem(
+                              value: s,
+                              child: Text(s.label),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (s) {
+                        if (s != null) {
+                          widget.trackingService.updateProfile(
+                            p.copyWith(sex: s),
+                          );
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<FitnessGoal>(
+                      initialValue: p.goal,
+                      dropdownColor: AppColors.surfaceElevated,
+                      decoration: const InputDecoration(labelText: 'Goal Type'),
+                      items: FitnessGoal.values
+                          .map(
+                            (g) => DropdownMenuItem(
+                              value: g,
+                              child: Text(g.label),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (g) {
+                        if (g != null) {
+                          widget.trackingService.updateProfile(
+                            p.copyWith(goal: g),
+                          );
+                        }
+                      },
+                    ),
                     const SizedBox(height: 14),
                     _GoalRow(
-                      label: 'Move Ring Goal',
-                      value: '${p.dailyCalorieGoal} KCAL',
+                      label: 'Age',
+                      value: '${p.age} yrs',
+                      onMinus: () => widget.trackingService.updateProfile(
+                        p.copyWith(age: (p.age - 1).clamp(14, 80)),
+                      ),
+                      onPlus: () => widget.trackingService.updateProfile(
+                        p.copyWith(age: (p.age + 1).clamp(14, 80)),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    _GoalRow(
+                      label: 'Height',
+                      value: '${p.heightCm.round()} cm',
                       onMinus: () => widget.trackingService.updateProfile(
                         p.copyWith(
-                          dailyCalorieGoal:
-                              (p.dailyCalorieGoal - 20).clamp(100, 2000),
+                          heightCm: (p.heightCm - 1).clamp(130, 220),
                         ),
                       ),
                       onPlus: () => widget.trackingService.updateProfile(
                         p.copyWith(
-                          dailyCalorieGoal:
-                              (p.dailyCalorieGoal + 20).clamp(100, 2000),
+                          heightCm: (p.heightCm + 1).clamp(130, 220),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    _GoalRow(
+                      label: 'Weight',
+                      value: '${p.weightKg.round()} kg',
+                      onMinus: () => widget.trackingService.updateProfile(
+                        p.copyWith(
+                          weightKg: (p.weightKg - 1).clamp(40, 160),
+                        ),
+                      ),
+                      onPlus: () => widget.trackingService.updateProfile(
+                        p.copyWith(
+                          weightKg: (p.weightKg + 1).clamp(40, 160),
                         ),
                       ),
                     ),
@@ -127,27 +235,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 14),
-                    DropdownButtonFormField<FitnessGoal>(
-                      initialValue: p.goal,
-                      dropdownColor: AppColors.surfaceElevated,
-                      decoration: const InputDecoration(labelText: 'Fitness Goal'),
-                      items: FitnessGoal.values
-                          .map(
-                            (g) => DropdownMenuItem(
-                              value: g,
-                              child: Text(g.label),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (g) {
-                        if (g != null) {
-                          widget.trackingService.updateProfile(
-                            p.copyWith(goal: g),
-                          );
-                        }
-                      },
-                    ),
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -156,7 +243,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   children: [
                     SwitchListTile.adaptive(
                       contentPadding: EdgeInsets.zero,
-                      activeThumbColor: AppColors.lime,
+                      activeThumbColor: AppColors.green,
                       title: const Text(
                         'Simulator Mode',
                         style: TextStyle(
@@ -192,7 +279,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       width: double.infinity,
                       child: OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.lime,
+                          foregroundColor: AppColors.green,
                           side: const BorderSide(color: AppColors.divider),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
@@ -201,7 +288,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         onPressed: widget.trackingService.isSyncingHealth
                             ? null
                             : widget.trackingService.syncWithSystemHealth,
-                        icon: const Icon(Icons.health_and_safety_outlined, size: 18),
+                        icon: const Icon(
+                          Icons.health_and_safety_outlined,
+                          size: 18,
+                        ),
                         label: const Text('Sync Health Connect / Apple Health'),
                       ),
                     ),
@@ -280,8 +370,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       height: 46,
                       child: FilledButton(
                         style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.crimson,
-                          foregroundColor: Colors.white,
+                          backgroundColor: AppColors.green,
+                          foregroundColor: Colors.black,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
@@ -289,7 +379,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         onPressed: _saveEdits,
                         child: const Text(
                           'Save Profile & API Key',
-                          style: TextStyle(fontWeight: FontWeight.w700),
+                          style: TextStyle(fontWeight: FontWeight.w800),
                         ),
                       ),
                     ),

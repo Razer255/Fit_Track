@@ -8,17 +8,21 @@ class HourlyCalorieChart extends StatelessWidget {
   const HourlyCalorieChart({
     super.key,
     required this.hourlyCalories,
+    this.barColor = AppColors.crimson,
+    this.ghostColor = AppColors.crimsonTrack,
     this.height = 88,
   });
 
   final List<double> hourlyCalories;
+  final Color barColor;
+  final Color ghostColor;
   final double height;
 
   @override
   Widget build(BuildContext context) {
     final maxVal = hourlyCalories.isEmpty
-        ? 5.0
-        : math.max(5.0, hourlyCalories.reduce(math.max));
+        ? 100.0
+        : math.max(100.0, hourlyCalories.reduce(math.max));
     final peakLabel = '${maxVal.ceil()}KCAL';
 
     return Column(
@@ -32,6 +36,8 @@ class HourlyCalorieChart extends StatelessWidget {
               values: hourlyCalories,
               maxValue: maxVal,
               peakLabel: peakLabel,
+              barColor: barColor,
+              ghostColor: ghostColor,
             ),
           ),
         ),
@@ -83,11 +89,15 @@ class _HourlyBarPainter extends CustomPainter {
     required this.values,
     required this.maxValue,
     required this.peakLabel,
+    required this.barColor,
+    required this.ghostColor,
   });
 
   final List<double> values;
   final double maxValue;
   final String peakLabel;
+  final Color barColor;
+  final Color ghostColor;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -95,7 +105,6 @@ class _HourlyBarPainter extends CustomPainter {
       ..color = AppColors.divider
       ..strokeWidth = 1;
 
-    // Horizontal dotted reference lines (top, mid, baseline).
     for (final yFrac in [0.08, 0.52, 0.96]) {
       final y = size.height * yFrac;
       const dashWidth = 2.0;
@@ -107,7 +116,6 @@ class _HourlyBarPainter extends CustomPainter {
       }
     }
 
-    // Peak KCAL label at top-left matching reference screenshot.
     final textPainter = TextPainter(
       text: TextSpan(
         text: peakLabel,
@@ -121,18 +129,18 @@ class _HourlyBarPainter extends CustomPainter {
     )..layout();
     textPainter.paint(canvas, const Offset(0, 0));
 
-    final count = 24;
+    const count = 24;
     final slotWidth = size.width / count;
     final barWidth = math.max(3.0, slotWidth * 0.42);
     final usableHeight = size.height * 0.86;
     final baselineY = size.height * 0.96;
 
     final barPaint = Paint()
-      ..color = AppColors.crimson
+      ..color = barColor
       ..style = PaintingStyle.fill;
 
-    final ghostPaint = Paint()
-      ..color = AppColors.crimsonTrack.withValues(alpha: 0.6)
+    final stubPaint = Paint()
+      ..color = ghostColor.withValues(alpha: 0.65)
       ..style = PaintingStyle.fill;
 
     for (var i = 0; i < count; i++) {
@@ -144,7 +152,7 @@ class _HourlyBarPainter extends CustomPainter {
           Rect.fromLTWH(left, baselineY - 2, barWidth, 2),
           const Radius.circular(1),
         );
-        canvas.drawRRect(stubRect, ghostPaint);
+        canvas.drawRRect(stubRect, stubPaint);
         continue;
       }
 
@@ -160,6 +168,9 @@ class _HourlyBarPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _HourlyBarPainter oldDelegate) {
-    return oldDelegate.values != values || oldDelegate.maxValue != maxValue;
+    return oldDelegate.values != values ||
+        oldDelegate.maxValue != maxValue ||
+        oldDelegate.barColor != barColor ||
+        oldDelegate.ghostColor != ghostColor;
   }
 }

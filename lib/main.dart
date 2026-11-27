@@ -62,7 +62,7 @@ class FitRingApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'FitRing AI',
+      title: '.CoreArc',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.oledDark,
       builder: (context, child) {

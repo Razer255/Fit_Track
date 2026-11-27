@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../services/activity_tracking_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/core_arc_logo.dart';
 import '../widgets/hourly_calorie_chart.dart';
 import '../widgets/move_ring.dart';
 import '../widgets/weekly_ring_strip.dart';
@@ -25,11 +26,16 @@ class SummaryScreen extends StatelessWidget {
         final profile = trackingService.profile;
         final activity = trackingService.selectedActivity;
         final selectedDate = trackingService.selectedDate;
-        final dateHeader = DateFormat('EEEE, d MMM yyyy').format(selectedDate);
+        final dateHeader = DateFormat('EEE, d MMM').format(selectedDate);
         final numberFmt = NumberFormat('#,###');
-        final progress = activity.progressFor(profile.dailyCalorieGoal);
-        final remainingKcal =
-            (profile.dailyCalorieGoal - activity.activeCalories).clamp(0, 9999);
+        final goalKcal = profile.dailyCalorieGoal;
+        final progress = activity.progressFor(goalKcal);
+        final pct = (progress * 100).round();
+        final isGreen = activity.isGreenFor(goalKcal);
+        final ringAccent = isGreen ? AppColors.green : AppColors.crimson;
+        final ringTrack = isGreen ? AppColors.greenTrack : AppColors.crimsonTrack;
+        final toGreenKcal =
+            (profile.greenThresholdKcal - activity.intakeCalories).clamp(0, 9999);
 
         return Scaffold(
           backgroundColor: AppColors.background,
@@ -54,7 +60,7 @@ class SummaryScreen extends StatelessWidget {
                         weekDays: trackingService.currentWeekDays,
                         selectedDate: selectedDate,
                         activityForDate: trackingService.activityForDate,
-                        calorieGoal: profile.dailyCalorieGoal,
+                        calorieGoal: goalKcal,
                         onSelectDate: trackingService.selectDate,
                       ),
                       const SizedBox(height: 22),
@@ -66,35 +72,64 @@ class SummaryScreen extends StatelessWidget {
                           showArrow: true,
                         ),
                       ),
-                      const SizedBox(height: 22),
-                      const Text(
-                        'Move',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary,
-                        ),
+                      const SizedBox(height: 20),
+                      Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              'Daily Kcal Intake',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: ringAccent.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: ringAccent.withValues(alpha: 0.55),
+                              ),
+                            ),
+                            child: Text(
+                              isGreen
+                                  ? '$pct% · Green Zone (>=80%)'
+                                  : '$pct% · Red (<80%)',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: ringAccent,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 4),
                       RichText(
                         text: TextSpan(
                           children: [
                             TextSpan(
                               text:
-                                  '${activity.activeCalories}/${profile.dailyCalorieGoal}',
-                              style: const TextStyle(
+                                  '${numberFmt.format(activity.intakeCalories)}/${numberFmt.format(goalKcal)}',
+                              style: TextStyle(
                                 fontSize: 30,
                                 fontWeight: FontWeight.w800,
-                                color: AppColors.crimson,
+                                color: ringAccent,
                                 letterSpacing: -0.6,
                               ),
                             ),
-                            const TextSpan(
+                            TextSpan(
                               text: 'KCAL',
                               style: TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.w800,
-                                color: AppColors.crimson,
+                                color: ringAccent,
                               ),
                             ),
                           ],
@@ -102,18 +137,27 @@ class SummaryScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 10),
                       HourlyCalorieChart(
-                        hourlyCalories: activity.hourlyCalories,
-                        height: 86,
+                        hourlyCalories: activity.hourlyIntakeCalories,
+                        barColor: ringAccent,
+                        ghostColor: ringTrack,
+                        height: 84,
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'TOTAL ${numberFmt.format(activity.totalCalories)} KCAL',
-                        style: const TextStyle(
-                          fontSize: 12,
+                        'GOAL: ${profile.goal.label.toUpperCase()} · ACTIVE BURN ${numberFmt.format(activity.activeCalories)} KCAL',
+                        style: TextStyle(
+                          fontSize: 11,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 0.4,
-                          color: AppColors.crimson,
+                          color: ringAccent,
                         ),
+                      ),
+                      const SizedBox(height: 14),
+                      _IntakeQuickLogger(
+                        onLogKcal: trackingService.logCalorieIntake,
+                        onCustomLog: () => _showCustomIntakeDialog(context),
+                        onResetIntake:
+                            trackingService.resetIntakeForSelectedDay,
                       ),
                       const SizedBox(height: 18),
                       const Divider(color: AppColors.divider, height: 1),
@@ -155,11 +199,12 @@ class SummaryScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 22),
                       _CoachNudgeStrip(
-                        remainingKcal: remainingKcal,
+                        isGreen: isGreen,
+                        toGreenKcal: toGreenKcal,
                         onTap: () => onOpenTrainerWithPrompt(
-                          remainingKcal == 0
-                              ? 'I closed my Move ring today with ${activity.activeCalories} KCAL! What recovery or light gym work should I do?'
-                              : 'I have $remainingKcal KCAL left to close my Move ring today (${activity.steps} steps so far). Give me a quick way to finish it.',
+                          isGreen
+                              ? 'My .CoreArc ring turned Green at $pct% (${activity.intakeCalories}/$goalKcal KCAL) for ${profile.goal.label}. Suggest a balanced dinner/snack and gym plan.'
+                              : 'My .CoreArc ring is Red at $pct% (${activity.intakeCalories}/$goalKcal KCAL). I need $toGreenKcal KCAL more to reach 80% Green. Suggest healthy meals for ${profile.goal.label}.',
                         ),
                       ),
                       if (profile.simulatorMode) ...[
@@ -177,6 +222,59 @@ class SummaryScreen extends StatelessWidget {
     );
   }
 
+  Future<void> _showCustomIntakeDialog(BuildContext context) async {
+    final controller = TextEditingController();
+    final kcal = await showDialog<int>(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          backgroundColor: AppColors.surface,
+          title: const Text(
+            'Log Meal / KCAL Intake',
+            style: TextStyle(color: AppColors.textPrimary),
+          ),
+          content: TextField(
+            controller: controller,
+            keyboardType: TextInputType.number,
+            autofocus: true,
+            style: const TextStyle(color: AppColors.textPrimary),
+            decoration: const InputDecoration(
+              hintText: 'Enter calories (e.g., 450)',
+              suffixText: 'KCAL',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text(
+                'Cancel',
+                style: TextStyle(color: AppColors.textSecondary),
+              ),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.green,
+                foregroundColor: Colors.black,
+              ),
+              onPressed: () {
+                final parsed = int.tryParse(controller.text.trim());
+                Navigator.of(ctx).pop(parsed);
+              },
+              child: const Text(
+                'Add KCAL',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+    controller.dispose();
+    if (kcal != null && kcal > 0) {
+      await trackingService.logCalorieIntake(kcal);
+    }
+  }
+
   Future<void> _pickDate(BuildContext context) async {
     final now = DateTime.now();
     final picked = await showDatePicker(
@@ -188,7 +286,8 @@ class SummaryScreen extends StatelessWidget {
         return Theme(
           data: AppTheme.oledDark.copyWith(
             colorScheme: const ColorScheme.dark(
-              primary: AppColors.crimson,
+              primary: AppColors.green,
+              onPrimary: Colors.black,
               surface: AppColors.surface,
             ),
           ),
@@ -223,19 +322,7 @@ class _TopDateHeader extends StatelessWidget {
       children: [
         GestureDetector(
           onTap: onJumpToday,
-          child: Container(
-            width: 34,
-            height: 34,
-            decoration: const BoxDecoration(
-              color: AppColors.surface,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.chevron_left_rounded,
-              color: AppColors.textPrimary,
-              size: 22,
-            ),
-          ),
+          child: const CoreArcLogo(fontSize: 21),
         ),
         const SizedBox(width: 10),
         Expanded(
@@ -243,10 +330,11 @@ class _TopDateHeader extends StatelessWidget {
             dateText,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.right,
             style: const TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSecondary,
             ),
           ),
         ),
@@ -268,7 +356,7 @@ class _TopDateHeader extends StatelessWidget {
                   height: 18,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: AppColors.lime,
+                    color: AppColors.green,
                   ),
                 )
               : const Icon(
@@ -278,6 +366,78 @@ class _TopDateHeader extends StatelessWidget {
                 ),
         ),
       ],
+    );
+  }
+}
+
+class _IntakeQuickLogger extends StatelessWidget {
+  const _IntakeQuickLogger({
+    required this.onLogKcal,
+    required this.onCustomLog,
+    required this.onResetIntake,
+  });
+
+  final Future<void> Function(int kcal) onLogKcal;
+  final VoidCallback onCustomLog;
+  final Future<void> Function() onResetIntake;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        _ActionPill(
+          label: '+250 KCAL',
+          onTap: () => onLogKcal(250),
+          isPrimary: true,
+        ),
+        _ActionPill(
+          label: '+500 KCAL',
+          onTap: () => onLogKcal(500),
+          isPrimary: true,
+        ),
+        _ActionPill(
+          label: '+ Custom',
+          onTap: onCustomLog,
+        ),
+        _ActionPill(
+          label: 'Reset KCAL',
+          onTap: onResetIntake,
+        ),
+      ],
+    );
+  }
+}
+
+class _ActionPill extends StatelessWidget {
+  const _ActionPill({
+    required this.label,
+    required this.onTap,
+    this.isPrimary = false,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+  final bool isPrimary;
+
+  @override
+  Widget build(BuildContext context) {
+    return ActionChip(
+      label: Text(label),
+      onPressed: onTap,
+      backgroundColor:
+          isPrimary ? AppColors.green.withValues(alpha: 0.16) : AppColors.surface,
+      side: BorderSide(
+        color: isPrimary
+            ? AppColors.green.withValues(alpha: 0.55)
+            : AppColors.divider,
+      ),
+      labelStyle: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w700,
+        color: isPrimary ? AppColors.green : AppColors.textPrimary,
+      ),
     );
   }
 }
@@ -338,11 +498,13 @@ class _BorderlessMetric extends StatelessWidget {
 
 class _CoachNudgeStrip extends StatelessWidget {
   const _CoachNudgeStrip({
-    required this.remainingKcal,
+    required this.isGreen,
+    required this.toGreenKcal,
     required this.onTap,
   });
 
-  final int remainingKcal;
+  final bool isGreen;
+  final int toGreenKcal;
   final VoidCallback onTap;
 
   @override
@@ -355,7 +517,11 @@ class _CoachNudgeStrip extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.divider),
+          border: Border.all(
+            color: isGreen
+                ? AppColors.green.withValues(alpha: 0.4)
+                : AppColors.divider,
+          ),
         ),
         child: Row(
           children: [
@@ -363,21 +529,21 @@ class _CoachNudgeStrip extends StatelessWidget {
               width: 32,
               height: 32,
               decoration: BoxDecoration(
-                color: AppColors.lime.withValues(alpha: 0.14),
+                color: AppColors.green.withValues(alpha: 0.14),
                 shape: BoxShape.circle,
               ),
               child: const Icon(
                 Icons.auto_awesome_rounded,
-                color: AppColors.lime,
+                color: AppColors.green,
                 size: 17,
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                remainingKcal == 0
-                    ? 'Move ring closed! Tap for AI Trainer recovery advice'
-                    : '$remainingKcal KCAL to close your ring · Ask AI Trainer how',
+                isGreen
+                    ? 'Green Zone hit (>=80%)! Tap for .CoreArc AI meal & workout tips'
+                    : '$toGreenKcal KCAL to turn your ring Green (80%) · Ask .CoreArc AI',
                 style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
@@ -420,7 +586,7 @@ class _SimulatorControls extends StatelessWidget {
               SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'Sensor Simulator (Test Live Ring Updates)',
+                  'Activity Simulator (Steps, Distance & Flights)',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
