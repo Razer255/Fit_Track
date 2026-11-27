@@ -83,7 +83,11 @@ void main() {
 
     expect(find.text('Daily Kcal Intake'), findsOneWidget);
     // Today seeds around 64% (Red); adding +500 KCAL crosses 80% and flips Green.
-    expect(find.textContaining('Red (<80%)'), findsOneWidget);
+    expect(
+      tracking.selectedActivity.isGreenFor(tracking.profile.dailyCalorieGoal),
+      isFalse,
+    );
+    expect(find.textContaining('Red (<80%)'), findsNothing);
 
     final summaryScrollable = find.descendant(
       of: find.byType(SummaryScreen),

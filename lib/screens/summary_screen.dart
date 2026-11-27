@@ -49,11 +49,9 @@ class SummaryScreen extends StatelessWidget {
                     delegate: SliverChildListDelegate([
                       _TopDateHeader(
                         dateText: dateHeader,
-                        isSyncing: trackingService.isSyncingHealth,
                         onJumpToday: () =>
                             trackingService.selectDate(DateTime.now()),
                         onPickDate: () => _pickDate(context),
-                        onSyncHealth: trackingService.syncWithSystemHealth,
                       ),
                       const SizedBox(height: 14),
                       WeeklyRingStrip(
@@ -73,42 +71,13 @@ class SummaryScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 20),
-                      Row(
-                        children: [
-                          const Expanded(
-                            child: Text(
-                              'Daily Kcal Intake',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: ringAccent.withValues(alpha: 0.16),
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: ringAccent.withValues(alpha: 0.55),
-                              ),
-                            ),
-                            child: Text(
-                              isGreen
-                                  ? '$pct% · Green Zone (>=80%)'
-                                  : '$pct% · Red (<80%)',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: ringAccent,
-                              ),
-                            ),
-                          ),
-                        ],
+                      const Text(
+                        'Daily Kcal Intake',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
+                        ),
                       ),
                       const SizedBox(height: 4),
                       RichText(
@@ -304,17 +273,13 @@ class SummaryScreen extends StatelessWidget {
 class _TopDateHeader extends StatelessWidget {
   const _TopDateHeader({
     required this.dateText,
-    required this.isSyncing,
     required this.onJumpToday,
     required this.onPickDate,
-    required this.onSyncHealth,
   });
 
   final String dateText;
-  final bool isSyncing;
   final VoidCallback onJumpToday;
   final VoidCallback onPickDate;
-  final VoidCallback onSyncHealth;
 
   @override
   Widget build(BuildContext context) {
@@ -326,44 +291,20 @@ class _TopDateHeader extends StatelessWidget {
         ),
         const SizedBox(width: 10),
         Expanded(
-          child: Text(
-            dateText,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.right,
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textSecondary,
+          child: GestureDetector(
+            onTap: onPickDate,
+            child: Text(
+              dateText,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.right,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
+              ),
             ),
           ),
-        ),
-        IconButton(
-          tooltip: 'Pick date',
-          onPressed: onPickDate,
-          icon: const Icon(
-            Icons.calendar_today_rounded,
-            size: 19,
-            color: AppColors.textPrimary,
-          ),
-        ),
-        IconButton(
-          tooltip: 'Sync Health Connect / Apple Health',
-          onPressed: isSyncing ? null : onSyncHealth,
-          icon: isSyncing
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppColors.green,
-                  ),
-                )
-              : const Icon(
-                  Icons.sync_rounded,
-                  size: 21,
-                  color: AppColors.textPrimary,
-                ),
         ),
       ],
     );
