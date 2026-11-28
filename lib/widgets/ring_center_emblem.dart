@@ -84,48 +84,69 @@ class _RingEmblemPainter extends CustomPainter {
       ..color = color
       ..style = PaintingStyle.fill;
 
-    final limbPaint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = w * 0.13
-      ..strokeCap = StrokeCap.butt
-      ..strokeJoin = StrokeJoin.round;
-
-    // Head
-    canvas.drawCircle(Offset(w * 0.68, h * 0.17), w * 0.088, fillPaint);
-
-    // Back arm + shoulder chevron
-    final topChevron = Path()
-      ..moveTo(w * 0.24, h * 0.36)
-      ..lineTo(w * 0.42, h * 0.18)
-      ..lineTo(w * 0.58, h * 0.34);
-    canvas.drawPath(topChevron, limbPaint);
-
-    // Front arm & upper chest block with rounded lower curve
-    final frontArm = Path()
-      ..moveTo(w * 0.52, h * 0.45)
-      ..lineTo(w * 0.62, h * 0.35)
-      ..lineTo(w * 0.68, h * 0.40)
-      ..lineTo(w * 0.78, h * 0.30)
-      ..lineTo(w * 0.86, h * 0.38)
-      ..lineTo(w * 0.73, h * 0.51)
-      ..quadraticBezierTo(w * 0.61, h * 0.55, w * 0.52, h * 0.45)
-      ..close();
-    canvas.drawPath(frontArm, fillPaint);
-
-    // Front bent leg chevron
-    final frontLeg = Path()
-      ..moveTo(w * 0.40, h * 0.44)
-      ..lineTo(w * 0.58, h * 0.62)
-      ..lineTo(w * 0.41, h * 0.79);
-    canvas.drawPath(frontLeg, limbPaint);
-
-    // Trailing back leg bar
-    canvas.drawLine(
-      Offset(w * 0.39, h * 0.63),
-      Offset(w * 0.20, h * 0.82),
-      limbPaint,
+    // Left footprint (slightly lower, angled slightly inward)
+    _drawFootprint(
+      canvas: canvas,
+      center: Offset(w * 0.32, h * 0.58),
+      footWidth: w * 0.28,
+      footHeight: h * 0.60,
+      angleRad: -0.12,
+      mirrorX: false,
+      paint: fillPaint,
     );
+
+    // Right footprint (slightly higher, angled slightly outward)
+    _drawFootprint(
+      canvas: canvas,
+      center: Offset(w * 0.68, h * 0.42),
+      footWidth: w * 0.28,
+      footHeight: h * 0.60,
+      angleRad: 0.12,
+      mirrorX: true,
+      paint: fillPaint,
+    );
+  }
+
+  void _drawFootprint({
+    required Canvas canvas,
+    required Offset center,
+    required double footWidth,
+    required double footHeight,
+    required double angleRad,
+    required bool mirrorX,
+    required Paint paint,
+  }) {
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(angleRad);
+    if (mirrorX) {
+      canvas.scale(-1, 1);
+    }
+
+    final hw = footWidth / 2;
+    final hh = footHeight / 2;
+
+    // Forefoot + midfoot sole
+    final sole = Path()
+      ..moveTo(0, -hh)
+      ..cubicTo(hw * 0.78, -hh, hw * 1.05, -hh * 0.55, hw * 0.96, -hh * 0.16)
+      ..cubicTo(hw * 0.88, hh * 0.08, hw * 0.66, hh * 0.24, hw * 0.62, hh * 0.34)
+      ..lineTo(-hw * 0.60, hh * 0.38)
+      ..cubicTo(-hw * 0.56, hh * 0.20, -hw * 0.74, hh * 0.02, -hw * 0.90, -hh * 0.22)
+      ..cubicTo(-hw * 1.04, -hh * 0.58, -hw * 0.74, -hh, 0, -hh)
+      ..close();
+
+    // Heel pad separated by crisp arch gap
+    final heel = Path()
+      ..moveTo(-hw * 0.56, hh * 0.50)
+      ..lineTo(hw * 0.60, hh * 0.46)
+      ..cubicTo(hw * 0.68, hh * 0.72, hw * 0.48, hh, 0, hh)
+      ..cubicTo(-hw * 0.48, hh, -hw * 0.64, hh * 0.74, -hw * 0.56, hh * 0.50)
+      ..close();
+
+    canvas.drawPath(sole, paint);
+    canvas.drawPath(heel, paint);
+    canvas.restore();
   }
 
   @override
