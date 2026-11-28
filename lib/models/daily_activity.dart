@@ -12,6 +12,7 @@ class DailyActivity {
     required this.activeMinutes,
     required this.hourlyCalories,
     required this.hourlyIntakeCalories,
+    required this.hourlySteps,
   });
 
   factory DailyActivity.empty(String dateKey, {int restingBmr = 1500}) =>
@@ -26,6 +27,7 @@ class DailyActivity {
         activeMinutes: 0,
         hourlyCalories: List<double>.filled(24, 0),
         hourlyIntakeCalories: List<double>.filled(24, 0),
+        hourlySteps: List<double>.filled(24, 0),
       );
 
   final String dateKey; // yyyy-MM-dd
@@ -38,6 +40,7 @@ class DailyActivity {
   final int activeMinutes;
   final List<double> hourlyCalories; // 24 hourly active burn buckets
   final List<double> hourlyIntakeCalories; // 24 hourly kcal intake buckets
+  final List<double> hourlySteps; // 24 hourly step buckets
 
   /// Ring progress based on daily KCAL intake vs auto-calculated daily goal.
   double progressFor(int calorieGoal) {
@@ -45,8 +48,17 @@ class DailyActivity {
     return (intakeCalories / calorieGoal).clamp(0.0, 2.0);
   }
 
+  /// Ring progress based on daily steps vs step goal.
+  double stepsProgressFor(int stepGoal) {
+    if (stepGoal <= 0) return 0;
+    return (steps / stepGoal).clamp(0.0, 2.0);
+  }
+
   /// Ring turns Green at >= 80% of daily KCAL intake target, otherwise Red.
   bool isGreenFor(int calorieGoal) => progressFor(calorieGoal) >= 0.80;
+
+  /// Steps ring turns Green at >= 80% of daily step target, otherwise Red.
+  bool isStepsGreenFor(int stepGoal) => stepsProgressFor(stepGoal) >= 0.80;
 
   double get peakHourlyIntakeKcal {
     if (hourlyIntakeCalories.isEmpty) return 100.0;
@@ -65,6 +77,7 @@ class DailyActivity {
     int? activeMinutes,
     List<double>? hourlyCalories,
     List<double>? hourlyIntakeCalories,
+    List<double>? hourlySteps,
   }) {
     return DailyActivity(
       dateKey: dateKey ?? this.dateKey,
@@ -77,6 +90,7 @@ class DailyActivity {
       activeMinutes: activeMinutes ?? this.activeMinutes,
       hourlyCalories: hourlyCalories ?? this.hourlyCalories,
       hourlyIntakeCalories: hourlyIntakeCalories ?? this.hourlyIntakeCalories,
+      hourlySteps: hourlySteps ?? this.hourlySteps,
     );
   }
 
@@ -91,6 +105,7 @@ class DailyActivity {
         'activeMinutes': activeMinutes,
         'hourlyCalories': hourlyCalories,
         'hourlyIntakeCalories': hourlyIntakeCalories,
+        'hourlySteps': hourlySteps,
       };
 
   factory DailyActivity.fromJson(Map<String, dynamic> json) {
@@ -111,6 +126,7 @@ class DailyActivity {
       activeMinutes: (json['activeMinutes'] as num?)?.toInt() ?? 0,
       hourlyCalories: normalize24(json['hourlyCalories']),
       hourlyIntakeCalories: normalize24(json['hourlyIntakeCalories']),
+      hourlySteps: normalize24(json['hourlySteps']),
     );
   }
 

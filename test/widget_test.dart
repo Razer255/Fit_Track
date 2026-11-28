@@ -6,6 +6,7 @@ import 'package:fitring_ai/services/activity_tracking_service.dart';
 import 'package:fitring_ai/services/exercise_repository.dart';
 import 'package:fitring_ai/services/storage_service.dart';
 import 'package:fitring_ai/services/trainer_llm_service.dart';
+import 'package:fitring_ai/widgets/ring_center_emblem.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -89,10 +90,12 @@ void main() {
     );
     expect(find.textContaining('Red (<80%)'), findsNothing);
 
-    final summaryScrollable = find.descendant(
-      of: find.byType(SummaryScreen),
-      matching: find.byType(Scrollable),
-    );
+    final summaryScrollable = find
+        .descendant(
+          of: find.byType(SummaryScreen),
+          matching: find.byType(Scrollable),
+        )
+        .first;
     // Scroll down far enough so +500 KCAL sits above the FloatingPillNav.
     await tester.scrollUntilVisible(
       find.text('Steps'),
@@ -107,6 +110,23 @@ void main() {
     );
     expect(find.textContaining('Green Zone'), findsWidgets);
 
+    // Scroll back up to bring the ring PageView into view, then switch to STEPS.
+    await tester.scrollUntilVisible(
+      find.byType(PageView),
+      -200,
+      scrollable: summaryScrollable,
+    );
+    await tester.tap(find.text('STEPS'));
+    await tester.pumpAndSettle();
+    expect(find.text('Steps Meter'), findsOneWidget);
+    expect(find.byType(RingCenterEmblem), findsOneWidget);
+
+    // Swipe/tap back to KCAL Ring.
+    await tester.tap(find.text('KCAL'));
+    await tester.pumpAndSettle();
+    expect(find.text('Daily Kcal Intake'), findsOneWidget);
+    expect(find.byType(RingCenterEmblem), findsOneWidget);
+
     // Test Simulator +500 Steps button updates steps.
     final beforeSteps = tracking.selectedActivity.steps;
     await tester.scrollUntilVisible(
@@ -114,6 +134,8 @@ void main() {
       200,
       scrollable: summaryScrollable,
     );
+    await tester.drag(summaryScrollable, const Offset(0, -150));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('+500 Steps'));
     await tester.pumpAndSettle();
     expect(tracking.selectedActivity.steps, beforeSteps + 500);
