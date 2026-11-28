@@ -29,61 +29,63 @@ class HourlyCalorieChart extends StatelessWidget {
         : math.max(minPeakValue, hourlyCalories.reduce(math.max));
     final peakLabel = '${maxVal.ceil()}$unitLabel';
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          height: height,
-          width: double.infinity,
-          child: CustomPaint(
-            painter: _HourlyBarPainter(
-              values: hourlyCalories,
-              maxValue: maxVal,
-              peakLabel: peakLabel,
-              barColor: barColor,
-              ghostColor: ghostColor,
+    return RepaintBoundary(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            height: height,
+            width: double.infinity,
+            child: CustomPaint(
+              painter: _HourlyBarPainter(
+                values: hourlyCalories,
+                maxValue: maxVal,
+                peakLabel: peakLabel,
+                barColor: barColor,
+                ghostColor: ghostColor,
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 4),
-        const Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              '12:00',
-              style: TextStyle(
-                fontSize: 10,
-                color: AppColors.textMuted,
-                fontWeight: FontWeight.w500,
+          const SizedBox(height: 4),
+          const Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                '12:00',
+                style: TextStyle(
+                  fontSize: 10,
+                  color: AppColors.textMuted,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
-            ),
-            Text(
-              '6AM',
-              style: TextStyle(
-                fontSize: 10,
-                color: AppColors.textMuted,
-                fontWeight: FontWeight.w500,
+              Text(
+                '6AM',
+                style: TextStyle(
+                  fontSize: 10,
+                  color: AppColors.textMuted,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
-            ),
-            Text(
-              '12PM',
-              style: TextStyle(
-                fontSize: 10,
-                color: AppColors.textMuted,
-                fontWeight: FontWeight.w500,
+              Text(
+                '12PM',
+                style: TextStyle(
+                  fontSize: 10,
+                  color: AppColors.textMuted,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
-            ),
-            Text(
-              '6PM',
-              style: TextStyle(
-                fontSize: 10,
-                color: AppColors.textMuted,
-                fontWeight: FontWeight.w500,
+              Text(
+                '6PM',
+                style: TextStyle(
+                  fontSize: 10,
+                  color: AppColors.textMuted,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
-            ),
-          ],
-        ),
-      ],
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

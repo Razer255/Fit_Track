@@ -27,7 +27,7 @@ class SummaryScreen extends StatefulWidget {
 
 class _SummaryScreenState extends State<SummaryScreen> {
   late final PageController _ringPageController;
-  int _activeRingIndex = 0; // 0 = KCAL Intake, 1 = Steps Meter
+  final ValueNotifier<int> _ringPageNotifier = ValueNotifier<int>(0);
 
   @override
   void initState() {
@@ -38,14 +38,15 @@ class _SummaryScreenState extends State<SummaryScreen> {
   @override
   void dispose() {
     _ringPageController.dispose();
+    _ringPageNotifier.dispose();
     super.dispose();
   }
 
   void _goToRingPage(int index) {
-    if (_activeRingIndex == index) return;
+    if (_ringPageNotifier.value == index) return;
     _ringPageController.animateToPage(
       index,
-      duration: const Duration(milliseconds: 280),
+      duration: const Duration(milliseconds: 240),
       curve: Curves.easeOutCubic,
     );
   }
@@ -61,17 +62,10 @@ class _SummaryScreenState extends State<SummaryScreen> {
         final dateHeader = DateFormat('EEE, d MMM').format(selectedDate);
         final numberFmt = NumberFormat('#,###');
 
-        final isStepsMode = _activeRingIndex == 1;
         final goalKcal = profile.dailyCalorieGoal;
         final goalSteps = profile.dailyStepGoal;
-
         final kcalProgress = activity.progressFor(goalKcal);
         final stepsProgress = activity.stepsProgressFor(goalSteps);
-
-        final activeProgress = isStepsMode ? stepsProgress : kcalProgress;
-        final isGreen = activeProgress >= 0.80;
-        final ringAccent = isGreen ? AppColors.green : AppColors.crimson;
-        final ringTrack = isGreen ? AppColors.greenTrack : AppColors.crimsonTrack;
 
         final pct = (kcalProgress * 100).round();
         final toGreenKcal =
@@ -96,14 +90,21 @@ class _SummaryScreenState extends State<SummaryScreen> {
                         onPickDate: () => _pickDate(context),
                       ),
                       const SizedBox(height: 14),
-                      WeeklyRingStrip(
-                        weekDays: widget.trackingService.currentWeekDays,
-                        selectedDate: selectedDate,
-                        activityForDate: widget.trackingService.activityForDate,
-                        progressForActivity: (dayActivity) => isStepsMode
-                            ? dayActivity.stepsProgressFor(goalSteps)
-                            : dayActivity.progressFor(goalKcal),
-                        onSelectDate: widget.trackingService.selectDate,
+                      ValueListenableBuilder<int>(
+                        valueListenable: _ringPageNotifier,
+                        builder: (context, activeIndex, _) {
+                          final isStepsMode = activeIndex == 1;
+                          return WeeklyRingStrip(
+                            weekDays: widget.trackingService.currentWeekDays,
+                            selectedDate: selectedDate,
+                            activityForDate:
+                                widget.trackingService.activityForDate,
+                            progressForActivity: (dayActivity) => isStepsMode
+                                ? dayActivity.stepsProgressFor(goalSteps)
+                                : dayActivity.progressFor(goalKcal),
+                            onSelectDate: widget.trackingService.selectDate,
+                          );
+                        },
                       ),
                       const SizedBox(height: 20),
                       SizedBox(
@@ -118,11 +119,12 @@ class _SummaryScreenState extends State<SummaryScreen> {
                           ),
                           child: PageView(
                             controller: _ringPageController,
+                            physics: const PageScrollPhysics(),
                             onPageChanged: (index) {
-                              setState(() => _activeRingIndex = index);
+                              _ringPageNotifier.value = index;
                             },
                             children: [
-                              Center(
+                              _KeepAliveRingPage(
                                 child: MoveRing(
                                   progress: kcalProgress,
                                   size: 218,
@@ -134,7 +136,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
                                   ),
                                 ),
                               ),
-                              Center(
+                              _KeepAliveRingPage(
                                 child: MoveRing(
                                   progress: stepsProgress,
                                   size: 218,
@@ -151,143 +153,174 @@ class _SummaryScreenState extends State<SummaryScreen> {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      _RingPagerIndicator(
-                        activeIndex: _activeRingIndex,
-                        onSelect: _goToRingPage,
+                      ValueListenableBuilder<int>(
+                        valueListenable: _ringPageNotifier,
+                        builder: (context, activeIndex, _) {
+                          return _RingPagerIndicator(
+                            activeIndex: activeIndex,
+                            onSelect: _goToRingPage,
+                          );
+                        },
                       ),
                       const SizedBox(height: 16),
-                      Text(
-                        isStepsMode ? 'Steps Meter' : 'Daily Kcal Intake',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      RichText(
-                        text: TextSpan(
-                          children: [
-                            TextSpan(
-                              text: isStepsMode
-                                  ? '${numberFmt.format(activity.steps)}/${numberFmt.format(goalSteps)}'
-                                  : '${numberFmt.format(activity.intakeCalories)}/${numberFmt.format(goalKcal)}',
-                              style: TextStyle(
-                                fontSize: 30,
-                                fontWeight: FontWeight.w800,
-                                color: ringAccent,
-                                letterSpacing: -0.6,
+                      ValueListenableBuilder<int>(
+                        valueListenable: _ringPageNotifier,
+                        builder: (context, activeIndex, _) {
+                          final isStepsMode = activeIndex == 1;
+                          final activeProgress =
+                              isStepsMode ? stepsProgress : kcalProgress;
+                          final isGreen = activeProgress >= 0.80;
+                          final ringAccent =
+                              isGreen ? AppColors.green : AppColors.crimson;
+                          final ringTrack = isGreen
+                              ? AppColors.greenTrack
+                              : AppColors.crimsonTrack;
+
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                isStepsMode
+                                    ? 'Steps Meter'
+                                    : 'Daily Kcal Intake',
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textPrimary,
+                                ),
                               ),
-                            ),
-                            TextSpan(
-                              text: isStepsMode ? 'STEPS' : 'KCAL',
-                              style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w800,
-                                color: ringAccent,
+                              const SizedBox(height: 4),
+                              RichText(
+                                text: TextSpan(
+                                  children: [
+                                    TextSpan(
+                                      text: isStepsMode
+                                          ? '${numberFmt.format(activity.steps)}/${numberFmt.format(goalSteps)}'
+                                          : '${numberFmt.format(activity.intakeCalories)}/${numberFmt.format(goalKcal)}',
+                                      style: TextStyle(
+                                        fontSize: 30,
+                                        fontWeight: FontWeight.w800,
+                                        color: ringAccent,
+                                        letterSpacing: -0.6,
+                                      ),
+                                    ),
+                                    TextSpan(
+                                      text: isStepsMode ? 'STEPS' : 'KCAL',
+                                      style: TextStyle(
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w800,
+                                        color: ringAccent,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      HourlyCalorieChart(
-                        hourlyCalories: isStepsMode
-                            ? activity.hourlySteps
-                            : activity.hourlyIntakeCalories,
-                        barColor: ringAccent,
-                        ghostColor: ringTrack,
-                        unitLabel: isStepsMode ? 'STEPS' : 'KCAL',
-                        minPeakValue: isStepsMode ? 500.0 : 100.0,
-                        height: 84,
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        isStepsMode
-                            ? 'STEP GOAL: ${numberFmt.format(goalSteps)} · DISTANCE ${activity.distanceKm.toStringAsFixed(2)} KM'
-                            : 'GOAL: ${profile.goal.label.toUpperCase()} · ACTIVE BURN ${numberFmt.format(activity.activeCalories)} KCAL',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.4,
-                          color: ringAccent,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      if (isStepsMode)
-                        _StepsQuickLogger(
-                          onAddSteps: (steps) => widget.trackingService
-                              .addSimulatedActivity(stepsToAdd: steps),
-                          onAddFlights: () => widget.trackingService
-                              .addSimulatedActivity(
-                            stepsToAdd: 120,
-                            flightsToAdd: 3,
-                          ),
-                          onResetSteps:
-                              widget.trackingService.resetStepsForSelectedDay,
-                        )
-                      else
-                        _IntakeQuickLogger(
-                          onLogKcal: widget.trackingService.logCalorieIntake,
-                          onCustomLog: () => _showCustomIntakeDialog(context),
-                          onResetIntake:
-                              widget.trackingService.resetIntakeForSelectedDay,
-                        ),
-                      const SizedBox(height: 18),
-                      const Divider(color: AppColors.divider, height: 1),
-                      const SizedBox(height: 16),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _BorderlessMetric(
-                              label: 'Steps',
-                              value: numberFmt.format(activity.steps),
-                            ),
-                          ),
-                          Expanded(
-                            child: _BorderlessMetric(
-                              label: 'Distance',
-                              value: activity.distanceKm.toStringAsFixed(2),
-                              unit: 'KM',
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 18),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _BorderlessMetric(
-                              label: 'Flights Climbed',
-                              value: '${activity.flightsClimbed}',
-                            ),
-                          ),
-                          Expanded(
-                            child: _BorderlessMetric(
-                              label: 'Active Minutes',
-                              value: '${activity.activeMinutes}',
-                              unit: 'MIN',
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 22),
-                      _CoachNudgeStrip(
-                        isGreen: isGreen,
-                        label: isStepsMode
-                            ? (isGreen
-                                ? 'Steps ring Green (>=80%)! Tap for .CoreArc AI recovery tips'
-                                : '$toGreenSteps steps to turn Steps ring Green (80%) · Ask .CoreArc AI')
-                            : (isGreen
-                                ? 'Green Zone hit (>=80%)! Tap for .CoreArc AI meal & workout tips'
-                                : '$toGreenKcal KCAL to turn your ring Green (80%) · Ask .CoreArc AI'),
-                        onTap: () => widget.onOpenTrainerWithPrompt(
-                          isStepsMode
-                              ? 'I have ${activity.steps}/$goalSteps steps today (${activity.distanceKm.toStringAsFixed(2)} km). Suggest a quick way to hit my daily step and fitness goal.'
-                              : (isGreen
-                                  ? 'My .CoreArc ring turned Green at $pct% (${activity.intakeCalories}/$goalKcal KCAL) for ${profile.goal.label}. Suggest a balanced dinner/snack and gym plan.'
-                                  : 'My .CoreArc ring is Red at $pct% (${activity.intakeCalories}/$goalKcal KCAL). I need $toGreenKcal KCAL more to reach 80% Green. Suggest healthy meals for ${profile.goal.label}.'),
-                        ),
+                              const SizedBox(height: 10),
+                              HourlyCalorieChart(
+                                hourlyCalories: isStepsMode
+                                    ? activity.hourlySteps
+                                    : activity.hourlyIntakeCalories,
+                                barColor: ringAccent,
+                                ghostColor: ringTrack,
+                                unitLabel: isStepsMode ? 'STEPS' : 'KCAL',
+                                minPeakValue: isStepsMode ? 500.0 : 100.0,
+                                height: 84,
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                isStepsMode
+                                    ? 'STEP GOAL: ${numberFmt.format(goalSteps)} · DISTANCE ${activity.distanceKm.toStringAsFixed(2)} KM'
+                                    : 'GOAL: ${profile.goal.label.toUpperCase()} · ACTIVE BURN ${numberFmt.format(activity.activeCalories)} KCAL',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 0.4,
+                                  color: ringAccent,
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              if (isStepsMode)
+                                _StepsQuickLogger(
+                                  onAddSteps: (steps) => widget.trackingService
+                                      .addSimulatedActivity(stepsToAdd: steps),
+                                  onAddFlights: () => widget.trackingService
+                                      .addSimulatedActivity(
+                                    stepsToAdd: 120,
+                                    flightsToAdd: 3,
+                                  ),
+                                  onResetSteps: widget.trackingService
+                                      .resetStepsForSelectedDay,
+                                )
+                              else
+                                _IntakeQuickLogger(
+                                  onLogKcal:
+                                      widget.trackingService.logCalorieIntake,
+                                  onCustomLog: () =>
+                                      _showCustomIntakeDialog(context),
+                                  onResetIntake: widget.trackingService
+                                      .resetIntakeForSelectedDay,
+                                ),
+                              const SizedBox(height: 18),
+                              const Divider(
+                                  color: AppColors.divider, height: 1),
+                              const SizedBox(height: 16),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: _BorderlessMetric(
+                                      label: 'Steps',
+                                      value: numberFmt.format(activity.steps),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: _BorderlessMetric(
+                                      label: 'Distance',
+                                      value: activity.distanceKm
+                                          .toStringAsFixed(2),
+                                      unit: 'KM',
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 18),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: _BorderlessMetric(
+                                      label: 'Flights Climbed',
+                                      value: '${activity.flightsClimbed}',
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: _BorderlessMetric(
+                                      label: 'Active Minutes',
+                                      value: '${activity.activeMinutes}',
+                                      unit: 'MIN',
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 22),
+                              _CoachNudgeStrip(
+                                isGreen: isGreen,
+                                label: isStepsMode
+                                    ? (isGreen
+                                        ? 'Steps ring Green (>=80%)! Tap for .CoreArc AI recovery tips'
+                                        : '$toGreenSteps steps to turn Steps ring Green (80%) · Ask .CoreArc AI')
+                                    : (isGreen
+                                        ? 'Green Zone hit (>=80%)! Tap for .CoreArc AI meal & workout tips'
+                                        : '$toGreenKcal KCAL to turn your ring Green (80%) · Ask .CoreArc AI'),
+                                onTap: () => widget.onOpenTrainerWithPrompt(
+                                  isStepsMode
+                                      ? 'I have ${activity.steps}/$goalSteps steps today (${activity.distanceKm.toStringAsFixed(2)} km). Suggest a quick way to hit my daily step and fitness goal.'
+                                      : (isGreen
+                                          ? 'My .CoreArc ring turned Green at $pct% (${activity.intakeCalories}/$goalKcal KCAL) for ${profile.goal.label}. Suggest a balanced dinner/snack and gym plan.'
+                                          : 'My .CoreArc ring is Red at $pct% (${activity.intakeCalories}/$goalKcal KCAL). I need $toGreenKcal KCAL more to reach 80% Green. Suggest healthy meals for ${profile.goal.label}.'),
+                                ),
+                              ),
+                            ],
+                          );
+                        },
                       ),
                       if (profile.simulatorMode) ...[
                         const SizedBox(height: 14),
@@ -380,6 +413,27 @@ class _SummaryScreenState extends State<SummaryScreen> {
     if (picked != null) {
       widget.trackingService.selectDate(picked);
     }
+  }
+}
+
+class _KeepAliveRingPage extends StatefulWidget {
+  const _KeepAliveRingPage({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_KeepAliveRingPage> createState() => _KeepAliveRingPageState();
+}
+
+class _KeepAliveRingPageState extends State<_KeepAliveRingPage>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return Center(child: widget.child);
   }
 }
 

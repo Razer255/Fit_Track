@@ -96,12 +96,9 @@ void main() {
           matching: find.byType(Scrollable),
         )
         .first;
-    // Scroll down far enough so +500 KCAL sits above the FloatingPillNav.
-    await tester.scrollUntilVisible(
-      find.text('Steps'),
-      200,
-      scrollable: summaryScrollable,
-    );
+    // Scroll down so +500 KCAL sits comfortably above the FloatingPillNav.
+    await tester.drag(summaryScrollable, const Offset(0, -260));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('+500 KCAL'));
     await tester.pumpAndSettle();
     expect(

@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
-/// Daily KCAL Ring: stays Crimson Red below 80%, flips to Neon Green at >= 80%.
-class MoveRing extends StatelessWidget {
+/// Daily ring: stays Crimson Red below 80%, flips to Neon Green at >= 80%.
+/// Uses an explicit AnimationController + RepaintBoundary without expensive
+/// offscreen MaskFilter blurs for smooth 60/120fps swiping and rendering.
+class MoveRing extends StatefulWidget {
   const MoveRing({
     super.key,
     required this.progress,
@@ -24,44 +26,85 @@ class MoveRing extends StatelessWidget {
   final Widget? centerChild;
 
   @override
+  State<MoveRing> createState() => _MoveRingState();
+}
+
+class _MoveRingState extends State<MoveRing>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late Animation<double> _progressAnim;
+  double _currentVal = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    final target = widget.progress.clamp(0.0, 2.0);
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 420),
+    );
+    _progressAnim = Tween<double>(begin: 0, end: target).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
+    )..addListener(() {
+        _currentVal = _progressAnim.value;
+      });
+    _controller.forward();
+  }
+
+  @override
+  void didUpdateWidget(covariant MoveRing oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final nextTarget = widget.progress.clamp(0.0, 2.0);
+    if ((nextTarget - oldWidget.progress.clamp(0.0, 2.0)).abs() > 0.0005) {
+      _progressAnim = Tween<double>(begin: _currentVal, end: nextTarget).animate(
+        CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
+      );
+      _controller
+        ..reset()
+        ..forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final isGreen = progress >= greenThreshold;
-    final activeColor = isGreen ? AppColors.green : AppColors.crimson;
-    final glowColor = isGreen ? AppColors.greenGlow : AppColors.crimsonGlow;
-    final trackColor = isGreen ? AppColors.greenTrack : AppColors.crimsonTrack;
-
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(begin: 0, end: progress.clamp(0.0, 2.0)),
-      duration: const Duration(milliseconds: 850),
-      curve: Curves.easeOutCubic,
-      builder: (context, animatedProgress, _) {
-        final animGreen = animatedProgress >= greenThreshold;
-        final animActive = animGreen ? AppColors.green : activeColor;
-        final animGlow = animGreen ? AppColors.greenGlow : glowColor;
-        final animTrack = animGreen ? AppColors.greenTrack : trackColor;
-
-        return SizedBox(
-          width: size,
-          height: size,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              CustomPaint(
-                size: Size(size, size),
-                painter: _MoveRingPainter(
-                  progress: animatedProgress,
-                  strokeWidth: strokeWidth,
-                  showArrow: showArrow,
-                  trackColor: animTrack,
-                  activeColor: animActive,
-                  glowColor: animGlow,
-                ),
-              ),
-              ?centerChild,
-            ],
-          ),
-        );
-      },
+    return RepaintBoundary(
+      child: SizedBox(
+        width: widget.size,
+        height: widget.size,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            AnimatedBuilder(
+              animation: _controller,
+              builder: (context, _) {
+                final val = _progressAnim.value;
+                final isGreen = val >= widget.greenThreshold;
+                return CustomPaint(
+                  size: Size(widget.size, widget.size),
+                  painter: _MoveRingPainter(
+                    progress: val,
+                    strokeWidth: widget.strokeWidth,
+                    showArrow: widget.showArrow,
+                    trackColor:
+                        isGreen ? AppColors.greenTrack : AppColors.crimsonTrack,
+                    activeColor:
+                        isGreen ? AppColors.green : AppColors.crimson,
+                    glowColor:
+                        isGreen ? AppColors.greenGlow : AppColors.crimsonGlow,
+                  ),
+                );
+              },
+            ),
+            ?widget.centerChild,
+          ],
+        ),
+      ),
     );
   }
 }
@@ -104,21 +147,16 @@ class _MoveRingPainter extends CustomPainter {
       final sweepAngle = 2 * math.pi * primaryFraction;
       final rect = Rect.fromCircle(center: center, radius: radius);
 
-      final glowPaint = Paint()
-        ..color = activeColor.withValues(alpha: 0.28)
+      // Lightweight halo stroke (avoids slow offscreen MaskFilter.blur layers).
+      final haloPaint = Paint()
+        ..color = activeColor.withValues(alpha: 0.16)
         ..style = PaintingStyle.stroke
         ..strokeWidth = strokeWidth + 6
-        ..strokeCap = StrokeCap.round
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8);
-      canvas.drawArc(rect, startAngle, sweepAngle, false, glowPaint);
+        ..strokeCap = StrokeCap.round;
+      canvas.drawArc(rect, startAngle, sweepAngle, false, haloPaint);
 
       final activePaint = Paint()
-        ..shader = SweepGradient(
-          startAngle: startAngle,
-          endAngle: startAngle + 2 * math.pi,
-          colors: [activeColor, glowColor, activeColor],
-          transform: const GradientRotation(-math.pi / 2),
-        ).createShader(rect)
+        ..color = activeColor
         ..style = PaintingStyle.stroke
         ..strokeWidth = strokeWidth
         ..strokeCap = StrokeCap.round;
@@ -127,7 +165,7 @@ class _MoveRingPainter extends CustomPainter {
     } else if (showArrow) {
       final capCenter = Offset(center.dx, center.dy - radius);
       final capPaint = Paint()
-        ..color = activeColor.withValues(alpha: 0.9)
+        ..color = activeColor.withValues(alpha: 0.92)
         ..style = PaintingStyle.fill;
       canvas.drawCircle(capCenter, strokeWidth / 2, capPaint);
     }
@@ -138,7 +176,7 @@ class _MoveRingPainter extends CustomPainter {
       final rect = Rect.fromCircle(center: center, radius: radius);
 
       final shadowPaint = Paint()
-        ..color = Colors.black.withValues(alpha: 0.45)
+        ..color = Colors.black.withValues(alpha: 0.40)
         ..style = PaintingStyle.stroke
         ..strokeWidth = strokeWidth + 2
         ..strokeCap = StrokeCap.round;

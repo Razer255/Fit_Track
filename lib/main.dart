@@ -149,12 +149,21 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _currentIndex = 0;
+  final Set<int> _visitedTabs = {0};
   String? _pendingTrainerPrompt;
+
+  void _selectTab(int idx) {
+    setState(() {
+      _currentIndex = idx;
+      _visitedTabs.add(idx);
+    });
+  }
 
   void _openTrainerWithPrompt(String prompt) {
     setState(() {
       _pendingTrainerPrompt = prompt;
       _currentIndex = 1;
+      _visitedTabs.add(1);
     });
   }
 
@@ -170,25 +179,34 @@ class _HomeShellState extends State<HomeShell> {
             trackingService: widget.trackingService,
             onOpenTrainerWithPrompt: _openTrainerWithPrompt,
           ),
-          TrainerChatScreen(
-            trackingService: widget.trackingService,
-            exerciseRepository: widget.exerciseRepository,
-            storageService: widget.storageService,
-            llmService: widget.llmService,
-            pendingPrompt: _pendingTrainerPrompt,
-            onPendingPromptConsumed: () => _pendingTrainerPrompt = null,
-            onOpenProfileTab: () => setState(() => _currentIndex = 3),
-          ),
-          ExercisesScreen(
-            repository: widget.exerciseRepository,
-            onAskTrainer: _openTrainerWithPrompt,
-          ),
-          ProfileScreen(trackingService: widget.trackingService),
+          if (_visitedTabs.contains(1))
+            TrainerChatScreen(
+              trackingService: widget.trackingService,
+              exerciseRepository: widget.exerciseRepository,
+              storageService: widget.storageService,
+              llmService: widget.llmService,
+              pendingPrompt: _pendingTrainerPrompt,
+              onPendingPromptConsumed: () => _pendingTrainerPrompt = null,
+              onOpenProfileTab: () => _selectTab(3),
+            )
+          else
+            const SizedBox.shrink(),
+          if (_visitedTabs.contains(2))
+            ExercisesScreen(
+              repository: widget.exerciseRepository,
+              onAskTrainer: _openTrainerWithPrompt,
+            )
+          else
+            const SizedBox.shrink(),
+          if (_visitedTabs.contains(3))
+            ProfileScreen(trackingService: widget.trackingService)
+          else
+            const SizedBox.shrink(),
         ],
       ),
       bottomNavigationBar: FloatingPillNav(
         currentIndex: _currentIndex,
-        onTap: (idx) => setState(() => _currentIndex = idx),
+        onTap: _selectTab,
       ),
     );
   }

@@ -25,6 +25,27 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
   String? _selectedEquipment;
   String? _selectedLevel;
 
+  List<Exercise> _cachedFiltered = const [];
+  String _lastFilterKey = '';
+  int _lastRepoCount = -1;
+
+  List<Exercise> _getFiltered() {
+    final key =
+        '$_query|${_selectedMuscle ?? ''}|${_selectedEquipment ?? ''}|${_selectedLevel ?? ''}';
+    final repoCount = widget.repository.exercises.length;
+    if (key != _lastFilterKey || repoCount != _lastRepoCount) {
+      _lastFilterKey = key;
+      _lastRepoCount = repoCount;
+      _cachedFiltered = widget.repository.filter(
+        query: _query,
+        muscle: _selectedMuscle,
+        equipment: _selectedEquipment,
+        level: _selectedLevel,
+      );
+    }
+    return _cachedFiltered;
+  }
+
   @override
   void dispose() {
     _searchController.dispose();
@@ -50,12 +71,7 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
           );
         }
 
-        final filtered = widget.repository.filter(
-          query: _query,
-          muscle: _selectedMuscle,
-          equipment: _selectedEquipment,
-          level: _selectedLevel,
-        );
+        final filtered = _getFiltered();
 
         final topMuscles = <String>[
           'chest',
@@ -190,16 +206,18 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
                             style: TextStyle(color: AppColors.textSecondary),
                           ),
                         )
-                      : ListView.separated(
+                      : ListView.builder(
                           padding: const EdgeInsets.fromLTRB(18, 4, 18, 110),
+                          itemExtent: 86,
                           itemCount: filtered.length,
-                          separatorBuilder: (_, _) =>
-                              const SizedBox(height: 10),
                           itemBuilder: (context, index) {
                             final ex = filtered[index];
-                            return _ExerciseCard(
-                              exercise: ex,
-                              onTap: () => _openExerciseSheet(context, ex),
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: _ExerciseCard(
+                                exercise: ex,
+                                onTap: () => _openExerciseSheet(context, ex),
+                              ),
                             );
                           },
                         ),
