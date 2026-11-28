@@ -13,6 +13,7 @@ class MoveRing extends StatelessWidget {
     this.strokeWidth = 30,
     this.showArrow = true,
     this.greenThreshold = 0.80,
+    this.centerChild,
   });
 
   final double progress;
@@ -20,6 +21,7 @@ class MoveRing extends StatelessWidget {
   final double strokeWidth;
   final bool showArrow;
   final double greenThreshold;
+  final Widget? centerChild;
 
   @override
   Widget build(BuildContext context) {
@@ -41,15 +43,22 @@ class MoveRing extends StatelessWidget {
         return SizedBox(
           width: size,
           height: size,
-          child: CustomPaint(
-            painter: _MoveRingPainter(
-              progress: animatedProgress,
-              strokeWidth: strokeWidth,
-              showArrow: showArrow,
-              trackColor: animTrack,
-              activeColor: animActive,
-              glowColor: animGlow,
-            ),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              CustomPaint(
+                size: Size(size, size),
+                painter: _MoveRingPainter(
+                  progress: animatedProgress,
+                  strokeWidth: strokeWidth,
+                  showArrow: showArrow,
+                  trackColor: animTrack,
+                  activeColor: animActive,
+                  glowColor: animGlow,
+                ),
+              ),
+              ?centerChild,
+            ],
           ),
         );
       },

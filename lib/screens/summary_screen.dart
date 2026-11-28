@@ -8,6 +8,7 @@ import '../theme/app_theme.dart';
 import '../widgets/core_arc_logo.dart';
 import '../widgets/hourly_calorie_chart.dart';
 import '../widgets/move_ring.dart';
+import '../widgets/ring_center_emblem.dart';
 import '../widgets/weekly_ring_strip.dart';
 
 class SummaryScreen extends StatefulWidget {
@@ -127,6 +128,10 @@ class _SummaryScreenState extends State<SummaryScreen> {
                                   size: 218,
                                   strokeWidth: 30,
                                   showArrow: true,
+                                  centerChild: const RingCenterEmblem(
+                                    type: RingEmblemType.flame,
+                                    size: 56,
+                                  ),
                                 ),
                               ),
                               Center(
@@ -135,6 +140,10 @@ class _SummaryScreenState extends State<SummaryScreen> {
                                   size: 218,
                                   strokeWidth: 30,
                                   showArrow: true,
+                                  centerChild: const RingCenterEmblem(
+                                    type: RingEmblemType.runner,
+                                    size: 56,
+                                  ),
                                 ),
                               ),
                             ],

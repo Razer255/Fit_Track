@@ -6,6 +6,7 @@ import 'package:fitring_ai/services/activity_tracking_service.dart';
 import 'package:fitring_ai/services/exercise_repository.dart';
 import 'package:fitring_ai/services/storage_service.dart';
 import 'package:fitring_ai/services/trainer_llm_service.dart';
+import 'package:fitring_ai/widgets/ring_center_emblem.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -109,20 +110,22 @@ void main() {
     );
     expect(find.textContaining('Green Zone'), findsWidgets);
 
-    // Scroll back up to switch to Steps Meter Ring by tapping STEPS indicator.
+    // Scroll back up to bring the ring PageView into view, then switch to STEPS.
     await tester.scrollUntilVisible(
-      find.text('STEPS'),
+      find.byType(PageView),
       -200,
       scrollable: summaryScrollable,
     );
     await tester.tap(find.text('STEPS'));
     await tester.pumpAndSettle();
     expect(find.text('Steps Meter'), findsOneWidget);
+    expect(find.byType(RingCenterEmblem), findsOneWidget);
 
     // Swipe/tap back to KCAL Ring.
     await tester.tap(find.text('KCAL'));
     await tester.pumpAndSettle();
     expect(find.text('Daily Kcal Intake'), findsOneWidget);
+    expect(find.byType(RingCenterEmblem), findsOneWidget);
 
     // Test Simulator +500 Steps button updates steps.
     final beforeSteps = tracking.selectedActivity.steps;
