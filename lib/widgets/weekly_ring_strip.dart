@@ -10,14 +10,14 @@ class WeeklyRingStrip extends StatelessWidget {
     required this.weekDays,
     required this.selectedDate,
     required this.activityForDate,
-    required this.calorieGoal,
+    required this.progressForActivity,
     required this.onSelectDate,
   });
 
   final List<DateTime> weekDays;
   final DateTime selectedDate;
   final DailyActivity Function(DateTime) activityForDate;
-  final int calorieGoal;
+  final double Function(DailyActivity) progressForActivity;
   final ValueChanged<DateTime> onSelectDate;
 
   static const _dayLetters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -34,7 +34,7 @@ class WeeklyRingStrip extends StatelessWidget {
         final isSelected = _isSameDay(day, selectedDate);
         final isFuture = day.isAfter(todayOnly);
         final activity = activityForDate(day);
-        final progress = isFuture ? 0.0 : activity.progressFor(calorieGoal);
+        final progress = isFuture ? 0.0 : progressForActivity(activity);
 
         return Expanded(
           child: GestureDetector(

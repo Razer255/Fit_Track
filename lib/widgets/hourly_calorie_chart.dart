@@ -10,20 +10,24 @@ class HourlyCalorieChart extends StatelessWidget {
     required this.hourlyCalories,
     this.barColor = AppColors.crimson,
     this.ghostColor = AppColors.crimsonTrack,
+    this.unitLabel = 'KCAL',
+    this.minPeakValue = 100.0,
     this.height = 88,
   });
 
   final List<double> hourlyCalories;
   final Color barColor;
   final Color ghostColor;
+  final String unitLabel;
+  final double minPeakValue;
   final double height;
 
   @override
   Widget build(BuildContext context) {
     final maxVal = hourlyCalories.isEmpty
-        ? 100.0
-        : math.max(100.0, hourlyCalories.reduce(math.max));
-    final peakLabel = '${maxVal.ceil()}KCAL';
+        ? minPeakValue
+        : math.max(minPeakValue, hourlyCalories.reduce(math.max));
+    final peakLabel = '${maxVal.ceil()}$unitLabel';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -170,6 +174,7 @@ class _HourlyBarPainter extends CustomPainter {
   bool shouldRepaint(covariant _HourlyBarPainter oldDelegate) {
     return oldDelegate.values != values ||
         oldDelegate.maxValue != maxValue ||
+        oldDelegate.peakLabel != peakLabel ||
         oldDelegate.barColor != barColor ||
         oldDelegate.ghostColor != ghostColor;
   }

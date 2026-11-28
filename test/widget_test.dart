@@ -89,10 +89,12 @@ void main() {
     );
     expect(find.textContaining('Red (<80%)'), findsNothing);
 
-    final summaryScrollable = find.descendant(
-      of: find.byType(SummaryScreen),
-      matching: find.byType(Scrollable),
-    );
+    final summaryScrollable = find
+        .descendant(
+          of: find.byType(SummaryScreen),
+          matching: find.byType(Scrollable),
+        )
+        .first;
     // Scroll down far enough so +500 KCAL sits above the FloatingPillNav.
     await tester.scrollUntilVisible(
       find.text('Steps'),
@@ -107,6 +109,21 @@ void main() {
     );
     expect(find.textContaining('Green Zone'), findsWidgets);
 
+    // Scroll back up to switch to Steps Meter Ring by tapping STEPS indicator.
+    await tester.scrollUntilVisible(
+      find.text('STEPS'),
+      -200,
+      scrollable: summaryScrollable,
+    );
+    await tester.tap(find.text('STEPS'));
+    await tester.pumpAndSettle();
+    expect(find.text('Steps Meter'), findsOneWidget);
+
+    // Swipe/tap back to KCAL Ring.
+    await tester.tap(find.text('KCAL'));
+    await tester.pumpAndSettle();
+    expect(find.text('Daily Kcal Intake'), findsOneWidget);
+
     // Test Simulator +500 Steps button updates steps.
     final beforeSteps = tracking.selectedActivity.steps;
     await tester.scrollUntilVisible(
@@ -114,6 +131,8 @@ void main() {
       200,
       scrollable: summaryScrollable,
     );
+    await tester.drag(summaryScrollable, const Offset(0, -150));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('+500 Steps'));
     await tester.pumpAndSettle();
     expect(tracking.selectedActivity.steps, beforeSteps + 500);
