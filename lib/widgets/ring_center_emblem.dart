@@ -80,37 +80,52 @@ class _RingEmblemPainter extends CustomPainter {
     final w = size.width;
     final h = size.height;
 
+    final fillPaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+
+    final limbPaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * 0.13
+      ..strokeCap = StrokeCap.butt
+      ..strokeJoin = StrokeJoin.round;
+
     // Head
-    canvas.drawCircle(Offset(w * 0.61, h * 0.21), w * 0.085, paint);
+    canvas.drawCircle(Offset(w * 0.68, h * 0.17), w * 0.088, fillPaint);
 
-    // Torso (leaned forward in stride)
-    final torso = Path()
-      ..moveTo(w * 0.56, h * 0.33)
-      ..lineTo(w * 0.43, h * 0.57);
-    canvas.drawPath(torso, paint);
+    // Back arm + shoulder chevron
+    final topChevron = Path()
+      ..moveTo(w * 0.24, h * 0.36)
+      ..lineTo(w * 0.42, h * 0.18)
+      ..lineTo(w * 0.58, h * 0.34);
+    canvas.drawPath(topChevron, limbPaint);
 
-    // Arms (front arm bent up, back arm trailing)
-    final arms = Path()
-      ..moveTo(w * 0.27, h * 0.44)
-      ..lineTo(w * 0.39, h * 0.36)
-      ..lineTo(w * 0.55, h * 0.37)
-      ..lineTo(w * 0.67, h * 0.47)
-      ..lineTo(w * 0.78, h * 0.41);
-    canvas.drawPath(arms, paint);
+    // Front arm & upper chest block with rounded lower curve
+    final frontArm = Path()
+      ..moveTo(w * 0.52, h * 0.45)
+      ..lineTo(w * 0.62, h * 0.35)
+      ..lineTo(w * 0.68, h * 0.40)
+      ..lineTo(w * 0.78, h * 0.30)
+      ..lineTo(w * 0.86, h * 0.38)
+      ..lineTo(w * 0.73, h * 0.51)
+      ..quadraticBezierTo(w * 0.61, h * 0.55, w * 0.52, h * 0.45)
+      ..close();
+    canvas.drawPath(frontArm, fillPaint);
 
-    // Front leg (knee drive forward)
+    // Front bent leg chevron
     final frontLeg = Path()
-      ..moveTo(w * 0.43, h * 0.57)
-      ..lineTo(w * 0.61, h * 0.64)
-      ..lineTo(w * 0.56, h * 0.84);
-    canvas.drawPath(frontLeg, paint);
+      ..moveTo(w * 0.40, h * 0.44)
+      ..lineTo(w * 0.58, h * 0.62)
+      ..lineTo(w * 0.41, h * 0.79);
+    canvas.drawPath(frontLeg, limbPaint);
 
-    // Back leg (pushing off behind)
-    final backLeg = Path()
-      ..moveTo(w * 0.43, h * 0.57)
-      ..lineTo(w * 0.31, h * 0.72)
-      ..lineTo(w * 0.20, h * 0.81);
-    canvas.drawPath(backLeg, paint);
+    // Trailing back leg bar
+    canvas.drawLine(
+      Offset(w * 0.39, h * 0.63),
+      Offset(w * 0.20, h * 0.82),
+      limbPaint,
+    );
   }
 
   @override
