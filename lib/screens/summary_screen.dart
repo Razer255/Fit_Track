@@ -130,7 +130,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
                                   showArrow: true,
                                   centerChild: const RingCenterEmblem(
                                     type: RingEmblemType.flame,
-                                    size: 56,
+                                    size: 68,
                                   ),
                                 ),
                               ),
@@ -142,7 +142,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
                                   showArrow: true,
                                   centerChild: const RingCenterEmblem(
                                     type: RingEmblemType.runner,
-                                    size: 56,
+                                    size: 68,
                                   ),
                                 ),
                               ),
