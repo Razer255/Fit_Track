@@ -237,7 +237,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    'AUTO-CALCULATED DAILY KCAL TARGET',
+                    'GOAL KCAL / DAY',
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,

@@ -67,11 +67,11 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(
-      find.text('AUTO-CALCULATED DAILY KCAL TARGET'),
+      find.text('GOAL KCAL / DAY'),
       300,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('AUTO-CALCULATED DAILY KCAL TARGET'), findsOneWidget);
+    expect(find.text('GOAL KCAL / DAY'), findsOneWidget);
 
     await tester.scrollUntilVisible(
       find.text('Launch .CoreArc'),
