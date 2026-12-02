@@ -142,10 +142,6 @@ class _SummaryScreenState extends State<SummaryScreen> {
                                   size: 218,
                                   strokeWidth: 30,
                                   showArrow: true,
-                                  centerChild: const RingCenterEmblem(
-                                    type: RingEmblemType.runner,
-                                    size: 56,
-                                  ),
                                 ),
                               ),
                             ],

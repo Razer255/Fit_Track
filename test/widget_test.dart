@@ -116,7 +116,7 @@ void main() {
     await tester.tap(find.text('STEPS'));
     await tester.pumpAndSettle();
     expect(find.text('Steps Meter'), findsOneWidget);
-    expect(find.byType(RingCenterEmblem), findsOneWidget);
+    expect(find.byType(RingCenterEmblem), findsNothing);
 
     // Swipe/tap back to KCAL Ring.
     await tester.tap(find.text('KCAL'));
