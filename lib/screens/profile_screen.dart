@@ -15,38 +15,32 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   late TextEditingController _nameController;
-  late TextEditingController _apiKeyController;
-  bool _obscureKey = true;
 
   @override
   void initState() {
     super.initState();
-    final p = widget.trackingService.profile;
-    _nameController = TextEditingController(text: p.name);
-    _apiKeyController = TextEditingController(text: p.geminiApiKey);
+    _nameController =
+        TextEditingController(text: widget.trackingService.profile.name);
   }
 
   @override
   void dispose() {
     _nameController.dispose();
-    _apiKeyController.dispose();
     super.dispose();
   }
 
-  Future<void> _saveEdits() async {
+  Future<void> _saveName() async {
     final current = widget.trackingService.profile;
-    await widget.trackingService.updateProfile(
-      current.copyWith(
-        name: _nameController.text.trim().isEmpty
-            ? current.name
-            : _nameController.text.trim(),
-        geminiApiKey: _apiKeyController.text.trim(),
-      ),
-    );
+    final trimmed = _nameController.text.trim();
+    if (trimmed.isNotEmpty) {
+      await widget.trackingService.updateProfile(
+        current.copyWith(name: trimmed),
+      );
+    }
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Profile & AI settings saved locally'),
+          content: Text('Profile saved locally'),
           backgroundColor: AppColors.surfaceElevated,
         ),
       );
@@ -235,6 +229,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                       ),
                     ),
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 44,
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.green,
+                          foregroundColor: Colors.black,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        onPressed: _saveName,
+                        child: const Text(
+                          'Save Name',
+                          style: TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -299,7 +312,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 const SizedBox(height: 16),
                 _SectionCard(
-                  title: 'AI Personal Trainer (Gemini)',
+                  title: 'AI Personal Trainer',
                   children: [
                     DropdownButtonFormField<TrainerTone>(
                       initialValue: p.trainerTone,
@@ -322,65 +335,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       },
                     ),
                     const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      initialValue: p.geminiModel,
-                      dropdownColor: AppColors.surfaceElevated,
-                      decoration: const InputDecoration(labelText: 'Gemini Model'),
-                      items: const [
-                        DropdownMenuItem(
-                          value: 'gemini-2.5-flash',
-                          child: Text('gemini-2.5-flash (Fastest)'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'gemini-2.5-pro',
-                          child: Text('gemini-2.5-pro (Deep Reasoning)'),
-                        ),
-                      ],
-                      onChanged: (m) {
-                        if (m != null) {
-                          widget.trackingService.updateProfile(
-                            p.copyWith(geminiModel: m),
-                          );
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _apiKeyController,
-                      obscureText: _obscureKey,
-                      style: const TextStyle(color: AppColors.textPrimary),
-                      decoration: InputDecoration(
-                        labelText: 'Gemini API Key',
-                        hintText: 'AIza...',
-                        suffixIcon: IconButton(
-                          onPressed: () =>
-                              setState(() => _obscureKey = !_obscureKey),
-                          icon: Icon(
-                            _obscureKey
-                                ? Icons.visibility_off_outlined
-                                : Icons.visibility_outlined,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    SizedBox(
+                    Container(
                       width: double.infinity,
-                      height: 46,
-                      child: FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.green,
-                          foregroundColor: Colors.black,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceElevated,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.divider),
+                      ),
+                      child: const Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Free Plan · 1 AI Coach message / day',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.green,
+                            ),
                           ),
-                        ),
-                        onPressed: _saveEdits,
-                        child: const Text(
-                          'Save Profile & API Key',
-                          style: TextStyle(fontWeight: FontWeight.w800),
-                        ),
+                          SizedBox(height: 4),
+                          Text(
+                            'Pro Plan (Unlimited coaching) — Coming soon.',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],

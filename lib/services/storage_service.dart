@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -13,8 +14,43 @@ class StorageService {
   static const _activityMapKey = 'fitring_daily_activity_v1';
   static const _pedometerBaselineKey = 'fitring_pedometer_baseline_v1';
   static const _chatHistoryKey = 'fitring_trainer_chat_v1';
+  static const _deviceIdKey = 'corearc_device_id_v1';
+  static const _trainerUsageKey = 'corearc_trainer_usage_v1';
 
   final SharedPreferences _prefs;
+
+  String getOrCreateDeviceId() {
+    final existing = _prefs.getString(_deviceIdKey);
+    if (existing != null && existing.isNotEmpty) return existing;
+    final rng = Random();
+    final id = List<String>.generate(
+      16,
+      (_) => rng.nextInt(16).toRadixString(16),
+    ).join();
+    _prefs.setString(_deviceIdKey, id);
+    return id;
+  }
+
+  int getDailyTrainerUsage(String dateKey) {
+    final raw = _prefs.getString(_trainerUsageKey);
+    if (raw == null || raw.isEmpty) return 0;
+    try {
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      if (decoded['dateKey'] != dateKey) return 0;
+      return (decoded['count'] as num?)?.toInt() ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  Future<int> incrementDailyTrainerUsage(String dateKey) async {
+    final next = getDailyTrainerUsage(dateKey) + 1;
+    await _prefs.setString(
+      _trainerUsageKey,
+      jsonEncode({'dateKey': dateKey, 'count': next}),
+    );
+    return next;
+  }
 
   UserProfile loadProfile() {
     final raw = _prefs.getString(_profileKey);

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../config/ai_config.dart';
 import '../models/chat_message.dart';
+import '../models/daily_activity.dart';
 import '../services/activity_tracking_service.dart';
 import '../services/exercise_repository.dart';
 import '../services/storage_service.dart';
@@ -43,6 +45,15 @@ class _TrainerChatScreenState extends State<TrainerChatScreen> {
     'Give me a beginner back & biceps routine',
     'Suggest a quick cardio finisher for fat loss',
   ];
+
+  String get _todayKey => DailyActivity.formatDateKey(DateTime.now());
+
+  int get _usedToday => widget.storageService.getDailyTrainerUsage(_todayKey);
+
+  int get _remainingToday =>
+      (AiConfig.freeDailyMessageLimit - _usedToday).clamp(0, 99);
+
+  bool get _isLimitReached => _remainingToday <= 0;
 
   @override
   void initState() {
@@ -90,6 +101,11 @@ class _TrainerChatScreenState extends State<TrainerChatScreen> {
     final text = rawText.trim();
     if (text.isEmpty || _isSending) return;
 
+    if (_isLimitReached) {
+      _showUpgradeNotice();
+      return;
+    }
+
     _inputController.clear();
     final userMsg = ChatMessage(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
@@ -111,12 +127,15 @@ class _TrainerChatScreenState extends State<TrainerChatScreen> {
 
       final reply = await widget.llmService.sendMessage(
         userMessage: text,
+        deviceId: widget.storageService.getOrCreateDeviceId(),
         history: _messages,
         profile: widget.trackingService.profile,
         todayActivity: widget.trackingService.todayActivity,
         weekHistory: weekHistory,
         exercises: widget.exerciseRepository,
       );
+
+      await widget.storageService.incrementDailyTrainerUsage(_todayKey);
 
       final botMsg = ChatMessage(
         id: '${DateTime.now().microsecondsSinceEpoch}_bot',
@@ -133,6 +152,21 @@ class _TrainerChatScreenState extends State<TrainerChatScreen> {
       });
       await widget.storageService.saveChatHistory(_messages);
       _scrollToBottom();
+    } on DailyLimitReachedException {
+      if (!mounted) return;
+      setState(() {
+        _messages.add(
+          ChatMessage(
+            id: '${DateTime.now().microsecondsSinceEpoch}_limit',
+            role: ChatRole.assistant,
+            text:
+                'Daily free limit reached (${AiConfig.freeDailyMessageLimit}/${AiConfig.freeDailyMessageLimit} today). Pro Plan with unlimited coaching is coming soon!',
+            timestamp: DateTime.now(),
+          ),
+        );
+        _isSending = false;
+      });
+      _scrollToBottom();
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -140,8 +174,7 @@ class _TrainerChatScreenState extends State<TrainerChatScreen> {
           ChatMessage(
             id: '${DateTime.now().microsecondsSinceEpoch}_err',
             role: ChatRole.assistant,
-            text:
-                'Could not reach Gemini API: $e\n\nCheck your internet connection or verify your Gemini API key in Profile.',
+            text: 'Could not reach AI Coach: $e',
             timestamp: DateTime.now(),
             isError: true,
           ),
@@ -150,6 +183,17 @@ class _TrainerChatScreenState extends State<TrainerChatScreen> {
       });
       _scrollToBottom();
     }
+  }
+
+  void _showUpgradeNotice() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Daily free limit reached (1/1). Pro Plan upgrade coming soon!',
+        ),
+        backgroundColor: AppColors.surfaceElevated,
+      ),
+    );
   }
 
   void _scrollToBottom() {
@@ -171,7 +215,8 @@ class _TrainerChatScreenState extends State<TrainerChatScreen> {
       builder: (context, _) {
         final profile = widget.trackingService.profile;
         final today = widget.trackingService.todayActivity;
-        final hasApiKey = profile.geminiApiKey.trim().isNotEmpty;
+        final hasLiveBackend = AiConfig.proxyUrl.trim().isNotEmpty ||
+            AiConfig.devGeminiApiKey.trim().isNotEmpty;
 
         return Scaffold(
           backgroundColor: AppColors.background,
@@ -209,19 +254,14 @@ class _TrainerChatScreenState extends State<TrainerChatScreen> {
                                 color: AppColors.textPrimary,
                               ),
                             ),
-                            GestureDetector(
-                              onTap: hasApiKey ? null : widget.onOpenProfileTab,
-                              child: Text(
-                                hasApiKey
-                                    ? '${profile.geminiModel} · Live stats synced'
-                                    : 'Offline Coach · Tap to add Gemini API key',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: hasApiKey
-                                      ? AppColors.lime
-                                      : AppColors.amber,
-                                ),
+                            Text(
+                              '${hasLiveBackend ? 'Live Coach' : 'Offline Coach'} · $_remainingToday/${AiConfig.freeDailyMessageLimit} free left today',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: _isLimitReached
+                                    ? AppColors.amber
+                                    : AppColors.lime,
                               ),
                             ),
                           ],
@@ -304,69 +344,124 @@ class _TrainerChatScreenState extends State<TrainerChatScreen> {
                     },
                   ),
                 ),
-                SizedBox(
-                  height: 38,
-                  child: ListView.separated(
-                    padding: const EdgeInsets.symmetric(horizontal: 18),
-                    scrollDirection: Axis.horizontal,
-                    itemCount: _starterPrompts.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 8),
-                    itemBuilder: (context, i) {
-                      return ActionChip(
-                        label: Text(_starterPrompts[i]),
-                        onPressed: () => _send(_starterPrompts[i]),
-                        backgroundColor: AppColors.surface,
-                        side: const BorderSide(color: AppColors.divider),
-                        labelStyle: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textPrimary,
+                if (_isLimitReached)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 0, 18, 96),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: AppColors.green.withValues(alpha: 0.45),
                         ),
-                      );
-                    },
+                      ),
+                      child: Row(
+                        children: [
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Daily Free Limit Reached (1/1)',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                                SizedBox(height: 2),
+                                Text(
+                                  'Pro Plan for unlimited AI coaching — coming soon.',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.green,
+                              foregroundColor: Colors.black,
+                            ),
+                            onPressed: _showUpgradeNotice,
+                            child: const Text(
+                              'Pro Soon',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                else ...[
+                  SizedBox(
+                    height: 38,
+                    child: ListView.separated(
+                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _starterPrompts.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 8),
+                      itemBuilder: (context, i) {
+                        return ActionChip(
+                          label: Text(_starterPrompts[i]),
+                          onPressed: () => _send(_starterPrompts[i]),
+                          backgroundColor: AppColors.surface,
+                          side: const BorderSide(color: AppColors.divider),
+                          labelStyle: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textPrimary,
+                          ),
+                        );
+                      },
+                    ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 96),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _inputController,
-                          textInputAction: TextInputAction.send,
-                          onSubmitted: _send,
-                          style: const TextStyle(color: AppColors.textPrimary),
-                          decoration: const InputDecoration(
-                            hintText: 'Ask your trainer anything...',
-                            contentPadding: EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 12,
+                  const SizedBox(height: 8),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 0, 18, 96),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _inputController,
+                            textInputAction: TextInputAction.send,
+                            onSubmitted: _send,
+                            style: const TextStyle(color: AppColors.textPrimary),
+                            decoration: const InputDecoration(
+                              hintText: 'Ask your trainer anything...',
+                              contentPadding: EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 10),
-                      SizedBox(
-                        height: 48,
-                        width: 48,
-                        child: FilledButton(
-                          style: FilledButton.styleFrom(
-                            padding: EdgeInsets.zero,
-                            backgroundColor: AppColors.green,
-                            shape: const CircleBorder(),
-                          ),
-                          onPressed: _isSending
-                              ? null
-                              : () => _send(_inputController.text),
-                          child: const Icon(
-                            Icons.arrow_upward_rounded,
-                            color: Colors.black,
+                        const SizedBox(width: 10),
+                        SizedBox(
+                          height: 48,
+                          width: 48,
+                          child: FilledButton(
+                            style: FilledButton.styleFrom(
+                              padding: EdgeInsets.zero,
+                              backgroundColor: AppColors.green,
+                              shape: const CircleBorder(),
+                            ),
+                            onPressed: _isSending
+                                ? null
+                                : () => _send(_inputController.text),
+                            child: const Icon(
+                              Icons.arrow_upward_rounded,
+                              color: Colors.black,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),

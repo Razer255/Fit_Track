@@ -1,0 +1,9 @@
+name = "corearc-ai-proxy"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+# Create a free KV namespace with: npx wrangler kv namespace create RATE_LIMIT_KV
+# Then uncomment and paste the id below so 1/day per-user limits are enforced server-side:
+# [[kv_namespaces]]
+# binding = "RATE_LIMIT_KV"
+# id = "YOUR_KV_NAMESPACE_ID"
