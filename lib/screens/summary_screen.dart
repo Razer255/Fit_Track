@@ -236,16 +236,32 @@ class _SummaryScreenState extends State<SummaryScreen> {
                               ),
                               const SizedBox(height: 14),
                               if (isStepsMode)
-                                _StepsQuickLogger(
-                                  onAddSteps: (steps) => widget.trackingService
-                                      .addSimulatedActivity(stepsToAdd: steps),
-                                  onAddFlights: () => widget.trackingService
-                                      .addSimulatedActivity(
-                                    stepsToAdd: 120,
-                                    flightsToAdd: 3,
-                                  ),
-                                  onResetSteps: widget.trackingService
-                                      .resetStepsForSelectedDay,
+                                Row(
+                                  children: [
+                                    _ActionPill(
+                                      label: widget.trackingService.isSyncingHealth
+                                          ? 'Syncing...'
+                                          : 'Sync Phone Steps',
+                                      isPrimary: true,
+                                      onTap: widget.trackingService.isSyncingHealth
+                                          ? () {}
+                                          : widget.trackingService
+                                              .syncWithSystemHealth,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        widget.trackingService
+                                            .sensorStatusMessage,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 )
                               else
                                 _IntakeQuickLogger(
@@ -593,46 +609,6 @@ class _IntakeQuickLogger extends StatelessWidget {
         _ActionPill(
           label: 'Reset KCAL',
           onTap: onResetIntake,
-        ),
-      ],
-    );
-  }
-}
-
-class _StepsQuickLogger extends StatelessWidget {
-  const _StepsQuickLogger({
-    required this.onAddSteps,
-    required this.onAddFlights,
-    required this.onResetSteps,
-  });
-
-  final Future<void> Function(int steps) onAddSteps;
-  final VoidCallback onAddFlights;
-  final Future<void> Function() onResetSteps;
-
-  @override
-  Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        _ActionPill(
-          label: '+1,000 Steps',
-          onTap: () => onAddSteps(1000),
-          isPrimary: true,
-        ),
-        _ActionPill(
-          label: '+2,500 Steps',
-          onTap: () => onAddSteps(2500),
-          isPrimary: true,
-        ),
-        _ActionPill(
-          label: '+3 Flights',
-          onTap: onAddFlights,
-        ),
-        _ActionPill(
-          label: 'Reset Steps',
-          onTap: onResetSteps,
         ),
       ],
     );
