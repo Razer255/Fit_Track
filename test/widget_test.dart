@@ -154,7 +154,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
     await tester.pumpAndSettle();
     expect(find.textContaining('Offline Mode'), findsOneWidget);
-    expect(find.text('Daily Free Limit Reached (1/1)'), findsOneWidget);
+    expect(find.textContaining('9/10 free left today'), findsOneWidget);
 
     // Switch to Profile tab and ensure no API key input is exposed to users.
     await tester.tap(find.text('Profile'));

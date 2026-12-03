@@ -8,7 +8,7 @@
  * - Minimizes token usage (compact stats, max 4 history turns, 280 output tokens).
  */
 
-const FREE_DAILY_LIMIT = 1;
+const FREE_DAILY_LIMIT = 10;
 const GEMINI_MODEL = 'gemini-2.5-flash';
 
 const CORS_HEADERS = {
@@ -61,7 +61,7 @@ export default {
         return jsonResponse(
           {
             code: 'DAILY_LIMIT_REACHED',
-            error: 'Daily free limit reached (1/1). Upgrade to Pro for unlimited coaching.',
+            error: 'Daily free limit reached (10/10). Upgrade to Pro for unlimited coaching.',
             remainingToday: 0,
             dailyLimit: FREE_DAILY_LIMIT,
           },

@@ -11,5 +11,5 @@ class AiConfig {
 
   static const String proxyUrl = String.fromEnvironment('AI_PROXY_URL');
   static const String devGeminiApiKey = String.fromEnvironment('GEMINI_API_KEY');
-  static const int freeDailyMessageLimit = 1;
+  static const int freeDailyMessageLimit = 10;
 }

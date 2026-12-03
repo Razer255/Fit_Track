@@ -1,6 +1,6 @@
 # .CoreArc Secure AI Proxy (Cloudflare Workers)
 
-This Worker keeps your `GEMINI_API_KEY` completely off the mobile/web app, enforces a **1 message/day** free limit per user, and minimizes token usage.
+This Worker keeps your `GEMINI_API_KEY` completely off the mobile/web app, enforces a **10 messages/day** free limit per user, and minimizes token usage.
 
 ## Deploy in 3 Commands (Free Tier)
 

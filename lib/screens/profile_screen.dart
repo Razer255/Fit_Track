@@ -347,7 +347,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Free Plan · 1 AI Coach message / day',
+                            'Free Plan · 10 AI Coach messages / day',
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,

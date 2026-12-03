@@ -187,9 +187,9 @@ class _TrainerChatScreenState extends State<TrainerChatScreen> {
 
   void _showUpgradeNotice() {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
+      SnackBar(
         content: Text(
-          'Daily free limit reached (1/1). Pro Plan upgrade coming soon!',
+          'Daily free limit reached (${AiConfig.freeDailyMessageLimit}/${AiConfig.freeDailyMessageLimit}). Pro Plan upgrade coming soon!',
         ),
         backgroundColor: AppColors.surfaceElevated,
       ),
@@ -364,7 +364,7 @@ class _TrainerChatScreenState extends State<TrainerChatScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Daily Free Limit Reached (1/1)',
+                                  'Daily Free Limit Reached (${AiConfig.freeDailyMessageLimit}/${AiConfig.freeDailyMessageLimit})',
                                   style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w700,
