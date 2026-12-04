@@ -40,3 +40,4 @@ kotlin {
 flutter {
     source = "../.."
 }
+i
